@@ -47,4 +47,4 @@ Convergence rates differ by method — calibrated tolerances (verified empirical
 julia --project=. -e 'using Pkg; Pkg.test()'
 ```
 
-CI runs the same on a single job (stable Julia, macOS/aarch64). If a Manifest is stale after dependency changes, `rm Manifest.toml && julia --project=. -e 'using Pkg; Pkg.instantiate()'` first.
+CI runs the same on a single job (stable Julia, macOS/aarch64), with `CWJS_SLOW_TESTS=1` set, which adds the tests that are slow only to compile (the `fubini` triangle, about 2 minutes cold). A local `Pkg.test()` skips them. **Run them locally ONCE, just before pushing a PR** (`CWJS_SLOW_TESTS=1 JULIA_NUM_THREADS=4 julia --project=. -e 'using Pkg; Pkg.test()'`), so an error is caught before CI does — not on every local run while working. If a Manifest is stale after dependency changes, `rm Manifest.toml && julia --project=. -e 'using Pkg; Pkg.instantiate()'` first.

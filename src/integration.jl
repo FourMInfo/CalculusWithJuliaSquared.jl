@@ -61,22 +61,39 @@ fubini(f, (0,(x,y) ->  x+ y), (0, x -> x), (0,1))
 !!! Note
     This uses nested calls to `quadgk`. The use of `hcubature` is recommended, typically after a change of variables to make a rectangular domain. The relative tolerance increases at each nested level.
 """
-fubini(@nospecialize(f), dx; rtol=missing, kws...) =
-    quadgk(f, dx...; rtol=first(skipmissing((rtol, nothing))), kws...)[1]
+fubini(f, dx; rtol=missing, kws...) = _fubini_quad(f, dx, rtol; kws...)
 
-fubini(@nospecialize(f), ys, xs; rtol=missing, kws...) =
-    fubini(x -> fubini(y -> f(x,y), endpoints(ys, x); rtol=rtol), xs;
-           rtol = 10*rtol, kws...)
+fubini(f, ys, xs; rtol=missing, kws...) =
+    _fubini_quad(x -> _fubini_quad(y -> f(x, y), endpoints(ys, x), rtol),
+                 xs, 10*rtol; kws...)
 
-fubini(@nospecialize(f), zs, ys, xs; rtol=missing, kws...) =
-    fubini(x ->
-           fubini(y ->
-                  fubini(z -> f(x,y,z), endpoints(zs, (x,y));
-                         rtol=10*10*rtol, kws...),
-                  endpoints(ys,x);
-                  rtol = 10*rtol),
+fubini(f, zs, ys, xs; rtol=missing, kws...) =
+    _fubini_quad(x -> _fubini_quad(y -> _fubini_quad(z -> f(x, y, z), endpoints(zs, (x, y)),
+                                                     100*rtol; kws...),
+                                   endpoints(ys, x), 10*rtol),
+                 xs, rtol)
 
-           xs;
-           rtol=rtol)
+# How these are built is about COMPILE time, not the answer (measured 2026-11-27, Julia
+# 1.13.4, QuadGK 2.11.3). A first 2-D call compiles for minutes; every later call takes
+# about 0.0002 s. Three changes cut that first call (cold, this package loaded):
+# the triangle `(0, identity)` 613 s -> 107 s, the unit disk 508 s -> 427 s, a rectangle
+# 422 s -> under 1 s:
+#   - the nested levels call `quadgk` through this helper, not back through `fubini`;
+#   - `endpoints` dispatches on each limit instead of broadcasting an anonymous function
+#     over the tuple;
+#   - the limits are promoted to one type, so `(0, identity)` does not hand `quadgk` an
+#     `Int` and a `Float64` (`quadgk` promotes them itself, so no result changes).
+# What remains is not ours to remove: an integrand that calls the caller's `f` inside nested
+# `quadgk` closures compiles slowly once this package's dependencies are loaded (the same
+# code with only QuadGK loaded: about 2 s). Three nested levels are slow even without them:
+# three bare nested `quadgk` calls of the constant 1.0 took 375 s.
+# `rtol = missing` means "not given", so `quadgk` uses its own default (`nothing`).
+_fubini_quad(f, dx, rtol; kws...) =
+    quadgk(f, promote(dx...)...; rtol = rtol === missing ? nothing : rtol, kws...)[1]
 
-endpoints(ys,x) = ((f,x) -> isa(f, Function) ? f(x...) : f).(ys, Ref(x))
+# A limit is a number, or a function of the outer variables: `x -> …` for ys,
+# `(x, y) -> …` for zs.
+_endpoint(a, _) = a
+_endpoint(a::Function, x::Tuple) = a(x...)
+_endpoint(a::Function, x) = a(x)
+endpoints(ys, x) = map(a -> _endpoint(a, x), ys)

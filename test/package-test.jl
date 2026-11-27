@@ -40,7 +40,15 @@ end
 
 @testset "integration" begin
 
-    @test fubini((x,y) -> 1, (x->-sqrt(1-x^2), x->sqrt(1-x^2)), (-1,1)) ≈ pi
+    # A rectangle runs the 2-D nesting and compiles in under a second.
+    @test fubini((x,y) -> x*y, (0, 1), (0, 2)) ≈ 1
+
+    # Limits that are functions of the outer variable compile for minutes on a cold run
+    # (2026-11-27: the triangle 107 s; the unit disk, which checked the same thing, 427 s).
+    # So this runs only where CWJS_SLOW_TESTS is set: CI sets it, a local Pkg.test() skips it.
+    if haskey(ENV, "CWJS_SLOW_TESTS")
+        @test fubini((x,y) -> 1, (0, identity), (0, 1)) ≈ 1/2
+    end
 
 end
 
