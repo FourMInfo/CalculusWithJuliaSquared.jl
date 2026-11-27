@@ -7,6 +7,8 @@ applyTo: 'test/**'
 
 `Pkg.test()` runs only `test/runtests.jl`. Any new test file must be `include`d from it — this repo's history is the cautionary tale: two test files (`package-test.jl`, `test-plots.jl`) sat orphaned for years upstream, and wiring them in surfaced two functions that had **never worked** (`fubini()` calling an undeclared dependency; `trimplot()` calling a nonexistent helper). See the `julia-coding-conventions` skill, "Test-Suite Wiring Check".
 
+`runtests.jl` holds only the `include`s, all inside one outer `@testset`; the tests themselves live in the included files (`test-core.jl` holds what `runtests.jl` used to). Put a new `include` **inside** that block. Outside it, a failing testset stops the file at its end and everything after it never runs: from 2026-10-14 to 2026-11-27 a pinned `log` failure in "symbolic limits" hid two more limits testsets and every included file, so `Pkg.test()` reported 5 failures where the whole suite had 10.
+
 ## Real Assertions, Not Smoke Tests
 
 Test against known mathematical answers, not just "doesn't throw":
