@@ -130,17 +130,17 @@ end
 
     # ---- it still behaves as the tuple `(value, route)` --------------------------------
     r = symlim(sin(x)/x, x, 0)
-    @test r == (1//1, :series)
-    @test (1//1, :series) == r
-    @test isequal(r, (1//1, :series)) && isequal((1//1, :series), r)
-    @test r[1] == 1//1 && r[2] === :series
+    @test r == (1, :series)
+    @test (1, :series) == r
+    @test isequal(r, (1, :series)) && isequal((1, :series), r)
+    @test r[1] == 1 && r[2] === :series
     v, route = r
-    @test v == 1//1 && route === :series
-    @test length(r) == 2 && first(r) == 1//1 && last(r) === :series
-    @test Tuple(r) === (1//1, :series)
-    @test hash(r) == hash((1//1, :series))
-    @test repr(r) == "(1//1, :series)"
-    @test repr(MIME("text/plain"), r) == "(1//1, :series)"
+    @test v == 1 && route === :series
+    @test length(r) == 2 && first(r) == 1 && last(r) === :series
+    @test Tuple(r) === (1, :series)
+    @test hash(r) == hash((1, :series))
+    @test repr(r) == "(1, :series)"
+    @test repr(MIME("text/plain"), r) == "(1, :series)"
 
     # ---- and it typesets, whatever the value is (T4 B) --------------------------------
     @test _body(r) == "\\left( 1,\\ \\mathtt{:series} \\right)"

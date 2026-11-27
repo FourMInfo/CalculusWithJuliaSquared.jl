@@ -493,7 +493,8 @@ Limit of `num/den` as `v → c`, evaluated by Taylor series.
 Both parts are expanded about `c` and compared by **leading order**: when the two
 series start at the same power the limit is the ratio of their leading
 coefficients; when the numerator starts higher the limit is `0`. The answer comes
-back as an exact `Rational` wherever the coefficients are exact.
+back exact wherever the coefficients are exact: a `Rational` such as `1//2`, or an
+integer when the ratio is a whole number (`1`, not `1//1`).
 
 This reaches the limits `SymbolicLimits` declines outright — anything involving
 trigonometric functions or roots — because a series turns them into polynomials:
@@ -502,7 +503,7 @@ trigonometric functions or roots — because a series turns them into polynomial
 julia> @variables x::Real;
 
 julia> tlim(sin(x), x, x)
-1//1
+1
 
 julia> tlim(1 - cos(x), x^2, x)
 1//2
@@ -924,7 +925,7 @@ end
 What [`symlim`](@ref) returns: a limit's `value` and the `route` that found it.
 
 It behaves as the tuple `(value, route)` it replaced: `r[1]`, `r[2]`, `v, route = r`,
-`first`, `last` and `length` work, `r == (1//1, :series)` compares as the tuple does, and
+`first`, `last` and `length` work, `r == (1, :series)` compares as the tuple does, and
 it prints as the tuple. In a notebook or rendered page it is typeset, route included.
 `Tuple(r)` gives the plain tuple.
 """
@@ -982,7 +983,7 @@ julia> symlim((x^2 - 1)/(x - 1), x, 1)
 (2, :cancel)
 
 julia> symlim(sin(x)/x, x, 0)
-(1//1, :series)
+(1, :series)
 
 julia> symlim(log(x)/x, x, Inf)
 (0, :gruntz)
@@ -994,10 +995,10 @@ julia> symlim(abs(x)/x, x, 0)
 (nothing, :sides_disagree)
 
 julia> symlim(abs(x)/x, x, 0; side = :right)
-(1//1, :series)
+(1, :series)
 
 julia> symlim(abs(x)/x, x, 0; side = :left)
-(-1//1, :series)
+(-1, :series)
 
 julia> symlim(floor(x), x, 0; side = :right), symlim(floor(x), x, 0; side = :left)
 ((0, :substitution), (-1, :squeeze))

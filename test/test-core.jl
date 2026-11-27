@@ -516,12 +516,12 @@ end
 
     # ---- Every docstring example, pinned by route.
     @test symlim((x^2 - 1)/(x - 1), x, 1)          == (2, :cancel)
-    @test symlim(sin(x)/x, x, 0)                   == (1//1, :series)
+    @test symlim(sin(x)/x, x, 0)                   == (1, :series)
     @test symlim(log(x)/x, x, Inf)                 == (0, :gruntz)
     @test symlim(x*sin(1/x), x, 0)                 == (0.0, :squeeze)
     @test symlim(abs(x)/x, x, 0)                   == (nothing, :sides_disagree)
-    @test symlim(abs(x)/x, x, 0; side = :right)    == (1//1, :series)
-    @test symlim(abs(x)/x, x, 0; side = :left)     == (-1//1, :series)
+    @test symlim(abs(x)/x, x, 0; side = :right)    == (1, :series)
+    @test symlim(abs(x)/x, x, 0; side = :left)     == (-1, :series)
     @test symlim(floor(x), x, 0; side = :right)    == (0, :substitution)
     @test symlim(floor(x), x, 0; side = :left)     == (-1, :squeeze)
 
