@@ -54,7 +54,7 @@ jobs:
           # exercise those paths -- the `1^inf` family reaches Gruntz on inputs that
           # do hang -- so the suite needs room for the watchdog to actually run.
           JULIA_NUM_THREADS: '4'
-          # Run the tests that are slow only to COMPILE (see `test/package-test.jl`);
+          # Run the tests marked `if SLOW_TESTS` (see `test/runtests.jl`), slow only to compile;
           # a local `Pkg.test()` skips them unless this is set.
           CWJS_SLOW_TESTS: '1'
       - uses: julia-actions/julia-processcoverage@v1
