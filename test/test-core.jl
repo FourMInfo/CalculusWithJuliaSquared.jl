@@ -151,8 +151,9 @@ end
     # -- answers stay exact, not floating point
     @test symlim(sin(x)/x, x, 0)[1] isa Union{Integer,Rational}
 
-    # -- divergence. SymbolicLimits returns 0 for log(x) at 0+, so this cannot be
-    #    delegated to it; the numeric increment test is what establishes it.
+    # -- divergence. SymbolicLimits returned 0 for log(x) at 0+ until v1.2.2; the
+    #    engine now answers -Inf itself. The numeric increment test still settles
+    #    what the engine cannot reach, such as the log(11x - 15) below.
     @test symlim(log(x), x, 0)[1] == -Inf
     @test symlim(x^2 + 1 + log(11x - 15)/99, x, 15//11)[1] == -Inf
     #    with `abs`, the function is defined on BOTH sides, so the two-sided rule
@@ -195,7 +196,7 @@ end
     #    and the route is last, so it never displaces an exact answer
     @test symlim(sin(x)/x, x, 0)[2] === :series
     @test symlim((x^2 - 1)/(x - 1), x, 1)[2] === :cancel
-    @test symlim(log(x), x, 0)[2] === :divergent_numeric
+    @test symlim(log(x), x, 0)[2] === :gruntz
     @test symlim(cos(pi*x)/(1 - (2x)^2), x, 1//2)[1] === nothing   # pi floated by taylor
 
     # -- the stages back each other up: with cancellation switched off, the
@@ -203,12 +204,13 @@ end
     @test symlim((x^3 - 1)/(x - 1), x, 1; cancel = false)[1] == 3
     @test symlim((x^3 - 1)/(x - 1), x, 1; cancel = false)[2] === :series
 
-    # -- pin the upstream defect this staging exists to route around. If this
-    #    test starts failing, SymbolicLimits has been fixed and the ordering
-    #    here can be revisited.
+    # -- pin the upstream defect this staging exists to route around. If the
+    #    first test starts failing, SymbolicLimits cancels common factors now and
+    #    the ordering here can be revisited. The second was the `log` defect
+    #    (SciML/SymbolicLimits.jl#54), fixed in v1.2.2; it now guards the fix.
     let SL = CalculusWithJuliaSquared.SymbolicLimits, uw = Symbolics.unwrap
         @test SL.limit(uw((x^3 - 1)/(x - 1)), uw(x), 1)[1] == 0       # should be 3
-        @test SL.limit(uw(log(x)), uw(x), 0, :right)[1] == 0          # should be -Inf
+        @test SL.limit(uw(log(x)), uw(x), 0, :right)[1] == -Inf       # 0 before v1.2.2
     end
 
     # -- SYMBOLIC-VALUED limits: the answer carries a free parameter.
@@ -305,7 +307,7 @@ end
     #    the limit — the ordinary reading of lim log(x) = -Inf as x -> 0. The
     #    published notes render this cell, so a stricter rule here would silently
     #    invalidate them.
-    @test symlim(log(x), x, 0)[2] === :divergent_numeric
+    @test symlim(log(x), x, 0) == (-Inf, :gruntz)
     @test symlim(x^x, x, 0)[1] == 1
 
     # -- UNKNOWN SYMBOLIC EXPONENTS. The order of x^k is k, so the limit below is
@@ -322,12 +324,13 @@ end
     @test symlim(sin(sin(x^2))/x^3, x, 0; side = :right)[1] == Inf
 
     # -- `check` demotes the engine's known-bad answer rather than passing it on.
-    #    SymbolicLimits returns 0 for log(x) at 0+ (v1.1.5, pinned above). Unchecked
-    #    that becomes symlim's answer; checked, it contradicts the numeric evidence
-    #    on the side being approached and the divergence test supplies -Inf instead.
-    @test symlim(log(x), x, 0; side = :right, check = false) == (0, :gruntz)
-    @test symlim(log(x), x, 0; side = :right)[1] == -Inf
-    @test symlim(log(x), x, 0; side = :right)[2] === :divergent_numeric
+    #    SymbolicLimits does not cancel common factors (v1.2.2, pinned above), so
+    #    with cancellation off and no series terms to compare (n = 0) the engine
+    #    is reached and returns 0 for (x^3 - 1)/(x - 1) at 1. Unchecked that
+    #    becomes symlim's answer; checked, it contradicts the numeric evidence and
+    #    no later route settles the limit, so symlim refuses rather than guess.
+    @test symlim((x^3 - 1)/(x - 1), x, 1; cancel = false, n = 0, check = false) == (0, :gruntz)
+    @test symlim((x^3 - 1)/(x - 1), x, 1; cancel = false, n = 0) == (nothing, :unresolved)
 
 end
 
@@ -484,7 +487,7 @@ end
     @test symlim(exp(x*log(x)), x, 0)[2] === :gruntz
     @test sval(symlim(x*log(x), x, 0)[1]) == 0
     #      ...without moving anything that already worked on that rule
-    @test symlim(log(x), x, 0)  == (-Inf, :divergent_numeric)
+    @test symlim(log(x), x, 0)  == (-Inf, :gruntz)
     @test symlim(sqrt(x), x, 0) == (0, :substitution)
     @test symlim(x^x, x, 0)[1]  == 1
     @test symlim(log(x), x, 0; side = :left) == (nothing, :undefined_on_side)
@@ -568,10 +571,12 @@ end
 
     #      ADVERSARIAL: composition must not reach through a function that is NOT
     #      continuous at the inner limit. `log` and `sqrt` are deliberately absent
-    #      from the continuous set -- log(x) at 0 must stay divergent-by-evidence,
-    #      not become `log(0)` handed back as a composed answer. None of these needs
-    #      the engine, so they are safe after the hangs.
-    @test symlim(log(x), x, 0; side = :right)[2] === :divergent_numeric
+    #      from the continuous set -- log(sin(x)) at 0 must stay divergent-by-evidence,
+    #      not become `log(0)` handed back as a composed answer. (Plain log(x) no
+    #      longer reaches this far: the engine answers it since v1.2.2.) The engine
+    #      refuses `sin` at once with an error, not a hang, and the rest need no
+    #      engine, so they are safe after the hangs.
+    @test symlim(log(sin(x)), x, 0; side = :right) == (-Inf, :divergent_numeric)
     #      `sqrt` at 0+ resolves by substitution; what matters here is that
     #      composition does not step in and manufacture an answer for it.
     @test symlim(sqrt(x), x, 0; side = :right)[2] !== :composition

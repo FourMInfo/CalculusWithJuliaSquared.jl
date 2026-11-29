@@ -152,7 +152,7 @@ end
 #
 # `Symbolics` computes no limits of its own. `SymbolicLimits` supplies a Gruntz
 # engine, but it is built for log-exponential asymptotics at infinity and, as of
-# v1.1.5, returns silently wrong values for several ordinary calculus inputs. The
+# v1.2.2, returns silently wrong values for several ordinary calculus inputs. The
 # staged approach below reaches for it last, after the routes that are both exact
 # and reliable: substitution, cancellation, and series comparison.
 # ----------------------------------------------------------------------------
@@ -1043,7 +1043,7 @@ genuine two-sided disagreement is refused.
 
 `Symbolics` computes no limits itself; the available engine, `SymbolicLimits`,
 implements the Gruntz algorithm for log-exponential asymptotics at infinity. It is
-excellent at that and unreliable elsewhere. As of v1.1.5 it does not cancel common
+excellent at that and unreliable elsewhere. As of v1.2.2 it does not cancel common
 factors, so `limit((x^2-1)/(x-1), x, 1)` returns `0` rather than `2` — with its
 assumption set reporting confidence. Cancelling and series comparison are tried
 first because they are both exact and dependable; the engine is asked last, and
@@ -1093,10 +1093,11 @@ only for the work it was built for.
     midpoint. **A float from this route means bounded, not derived** —
     `(2/3)(1 - (1/4)^(n+1))` at infinity is `0.6666…` here and `2//3` from the Gruntz
     engine after the `a^m → e^{m·log a}` rewrite, and the difference is the point.
-  * **`log` divergence cannot be delegated.** `SymbolicLimits.limit(log(u), u, 0,
-    :right)` returns `0` rather than `-Inf` (v1.1.5). That answer now fails the
-    `check` comparison and is discarded, and the numeric increment test supplies
-    the `-Inf` — load-bearing, not a convenience.
+  * **The engine's answers are checked, not trusted.** Uncancelled,
+    `SymbolicLimits.limit((u^3-1)/(u-1), u, 1)` returns `0` rather than `3`
+    (v1.2.2). Such an answer fails the `check` comparison against the numeric
+    evidence and is discarded — load-bearing, not a convenience. (Until v1.2.2 the
+    engine also returned `0` for `log(u)` at `0⁺`; it now returns `-Inf`.)
   * **Unknown symbolic exponents.** The order of `x^k` is `k`, so the limit of
     `sin(sin(x^2))/x^k` at `0` is `0`, `1` or `∞` depending on `k` alone. The
     series route declines rather than picking one; substitute a concrete `k`, or
@@ -1234,8 +1235,8 @@ function _symlim(ex, v, c, cancel, check, n, secs, side, depth = 0)
     end
 
     # 4. the Gruntz engine, last and time-boxed. Its answer is checked like any
-    #    other — this is what demotes `limit(log(u), u, 0, :right) -> 0` (v1.1.5)
-    #    rather than passing it on.
+    #    other — this is what demotes an uncancelled `limit((u^3-1)/(u-1), u, 1) -> 0`
+    #    (v1.2.2) rather than passing it on.
     #    A free parameter makes each of the three numeric answers below a statement
     #    about the grounding sample, not the parameter — see `_param_dependent`.
     g = _gruntz(ex, v, c; secs, side)
