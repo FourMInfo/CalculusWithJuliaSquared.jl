@@ -66,9 +66,12 @@ _owner(T) = which(show, (IO, MIME"text/latex", T)).module
     @test !showable(_HTML, @variables a zs2[1:3])      # a mixed declaration is a Vector{Any}
     @test _typeset(Num[])                               # empty, but still well-formed
 
-    # Symbolics owns `text/latex` for these types; this package adds `text/html` only
+    # Symbolics owns `text/latex` for these types; this package adds `text/html` only.
+    # `Num` too since v0.17.1: the `text/latex` method this package had for it replaced
+    # Symbolics' own, which the benign test forbids.
     @test _owner(Vector{Num}) !== CalculusWithJuliaSquared
     @test _owner(Matrix{Num}) !== CalculusWithJuliaSquared
+    @test _owner(Num) !== CalculusWithJuliaSquared
 
 end
 

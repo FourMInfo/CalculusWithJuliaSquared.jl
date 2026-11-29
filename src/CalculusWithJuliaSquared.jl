@@ -93,7 +93,7 @@ and none of the six below does.
 | method | what it adds | without it |
 |:--|:--|:--|
 | `Base.adjoint` on a function | `f'` returns the derivative (inherited from upstream `CalculusWithJulia`) | `MethodError` |
-| `Base.show` for `Symbolics.Num` and the vector `symbolic_solve` returns (`text/latex` and `text/html`); and, `text/html` only, for a `Vector{Num}`, a `Matrix{Num}`, a single unwrapped expression (`BasicSymbolic`), and a tuple holding an expression in its first 16 positions | display math, so what a reader meets typesets in Quarto, Documenter and Jupyter instead of printing as Julia syntax or internal type names | plain text: the type, or Julia syntax such as `sqrt(3) / 2` |
+| `Base.show` for the vector `symbolic_solve` returns (`text/latex` and `text/html`); and, `text/html` only, for a `Symbolics.Num`, a `Vector{Num}`, a `Matrix{Num}`, a single unwrapped expression (`BasicSymbolic`), and a tuple holding an expression in its first 16 positions | display math, so what a reader meets typesets in Quarto, Documenter and Jupyter instead of printing as Julia syntax or internal type names | plain text: the type, or Julia syntax such as `sqrt(3) / 2` |
 | `Roots.find_zero`, `find_zeros`, `ZeroProblem` on a symbolic expression or `~` equation | solving `find_zero(x^3 - x + 1, (-2, -1))` directly, mirroring the `SymPy` extension `Roots` already ships | `MethodError` |
 | `Base.divrem` on two `Symbolics.Num`s | Euclidean division of polynomials, `a = b*q + r` with `deg r < deg b` | `MethodError` |
 | `Base.div` on two `Symbolics.Num`s, and so `÷` | the quotient of that division | `MethodError` |
@@ -104,7 +104,7 @@ piracy at all. Four of the six are worth a further word:
 
   * **`show` adds `text/html` only, where `Symbolics` already has `text/latex`.** A Quarto page
     typesets a value only if it has a `text/html` method, which is why the containers needed
-    one; `Symbolics` already has `text/latex` for `Vector{Num}`, `Matrix{Num}` and
+    one; `Symbolics` already has `text/latex` for `Num`, `Vector{Num}`, `Matrix{Num}` and
     `BasicSymbolic`, and a more specific `text/latex` method here would *change* a display that
     works, which is exactly what the benign test forbids.
     A tuple with nothing symbolic in it, such as `(1, 2)`, gains no method and keeps Julia's
@@ -222,14 +222,15 @@ include("symbolic-algebra.jl")
 include("numeric-roots.jl")
 include("conventional-latex.jl")
 
-# Typeset symbolic expressions as display math in HTML/LaTeX frontends (Quarto, Jupyter,
-# Documenter), parallel to SymPy's built-in text/latex show. Emit clean \[ ... \] via both
-# MIMEs -- Latexify's default wraps in $$\begin{equation}...\end{equation}$$, which Quarto
-# renders literally -- and typeset the body with `conventional_latex`, so what a reader SEES
-# is conventional notation rather than Symbolics' storage order. (No effect in the REPL.)
+# Typeset symbolic expressions as display math in HTML frontends (Quarto, Documenter), with
+# the body typeset by `conventional_latex`, so what a reader SEES is conventional notation
+# rather than Symbolics' storage order. (No effect in the REPL.) `text/html` only for `Num`:
+# Symbolics owns `text/latex` for it (SymbolicsLatexifyExt, via `RCNum`), and the renderers
+# in use all pick `text/html` first. A `text/latex` method here (v0.5.1 to v0.17.0) replaced
+# Symbolics' own and broke the benign test; removed in v0.17.1 after a render test showed
+# Quarto and Documenter output unchanged without it.
 """
-    show(io, ::MIME"text/latex", x::Symbolics.Num)
-    show(io, ::MIME"text/html",  x::Symbolics.Num)
+    show(io, ::MIME"text/html", x::Symbolics.Num)
 
 Typeset a symbolic expression as **display math** in HTML/LaTeX frontends — Quarto,
 Jupyter, Documenter — parallel to the `text/latex` show `SymPy` has built in. Companion
@@ -246,19 +247,20 @@ defaults set by [`set_conventional_default`](@ref) (which letters are variables,
 a sum runs) apply to display too. See `conventional_latex` for the conventions. The
 solution vector keeps `Latexify`'s array layout, one conventionally typeset root per row.
 
-These emit a clean `\\[ ... \\]` through both MIME types, because `Latexify`'s own
-`text/latex` output wraps the expression in `\$\$\\begin{equation}...\\end{equation}\$\$`,
-which Quarto renders literally. There is no effect in the plain-text REPL, which uses
-`text/plain`.
+These emit a clean `\\[ ... \\]` through `text/html`, the MIME type Quarto and Documenter
+pick first. A `Num` keeps `Symbolics`' own `text/latex` method, so a frontend that asks for
+`text/latex` by name (Quarto's PDF output, for example) shows `Symbolics`' typesetting, not
+this one. There is no effect in the plain-text REPL, which uses `text/plain`.
 
 !!! note "These methods are type piracy"
     `show` belongs to `Base` and `Num` belongs to `Symbolics`, so these methods change how
     symbolic expressions display for every package in the session. They are benign in the
     sense set out under *Cautions* in the [`CalculusWithJuliaSquared`](@ref) module
-    documentation: none of these types has a `text/html` method without them (and `Num` and
-    the solution vector no `text/latex` either), so nothing that previously displayed changes
-    — output that was unavailable becomes available. The containers get `text/html` only:
-    that is what a Quarto page needs, and `Symbolics` already has `text/latex` for them.
+    documentation: none of these types has a `text/html` method without them (and the
+    solution vector no `text/latex` either), so nothing that previously displayed changes
+    — output that was unavailable becomes available. `Num` and the containers get
+    `text/html` only: that is what a Quarto page needs, and `Symbolics` already has
+    `text/latex` for them.
 
     The vector and matrix methods are for exactly `Vector{Num}` and `Matrix{Num}`. A symbolic
     array *variable* (`@variables zs[1:3]`) is an `AbstractVector{Num}` too, and it stays
@@ -266,8 +268,6 @@ which Quarto renders literally. There is no effect in the plain-text REPL, which
     `@variables x y` returns a `Vector{Num}` and does display as a column: end the cell with
     `;` to hide it.
 """
-Base.show(io::IO, ::MIME"text/latex", x::Symbolics.Num) =
-    print(io, "\\[ ", conventional_latex(x), " \\]")
 Base.show(io::IO, ::MIME"text/html", x::Symbolics.Num) = _html_math(io, conventional_latex(x))
 
 # `symbolic_solve` returns a `Vector` of raw `BasicSymbolic`, which otherwise prints with
