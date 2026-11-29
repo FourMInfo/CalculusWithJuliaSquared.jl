@@ -80,7 +80,7 @@ It matters because Julia's method tables are **global**: such a method is visibl
 package in the session, not only to code that calls into this one. Loading this package can
 therefore change how *unrelated* code behaves, which is why the practice is discouraged.
 
-This package commits it six times, each deliberately, and each passing the same test:
+This package commits it five times, each deliberately, and each passing the same test:
 
 > **The benign test.** Every call the pirated method answers is a call that would otherwise
 > have **thrown** — a `MethodError`, or an outright error. No working code changes its
@@ -88,7 +88,7 @@ This package commits it six times, each deliberately, and each passing the same 
 > coupled packages that "separate features from definitions" is the ground these stand on.
 
 A piracy that changed the *result* of a call that already worked would not pass that test,
-and none of the six below does.
+and none of the five below does.
 
 | method | what it adds | without it |
 |:--|:--|:--|
@@ -97,10 +97,9 @@ and none of the six below does.
 | `Roots.find_zero`, `find_zeros`, `ZeroProblem` on a symbolic expression or `~` equation | solving `find_zero(x^3 - x + 1, (-2, -1))` directly, mirroring the `SymPy` extension `Roots` already ships | `MethodError` |
 | `Base.divrem` on two `Symbolics.Num`s | Euclidean division of polynomials, `a = b*q + r` with `deg r < deg b` | `MethodError` |
 | `Base.div` on two `Symbolics.Num`s, and so `÷` | the quotient of that division | `MethodError` |
-| `Plots._show` for `text/html` on a `Plot{PlotlyBackend}` | emits the plot *body*, so an interactive Plotly figure appears inline in a rendered page (inherited from upstream's Plots extension) | errors: *"only png or svg allowed. got: :html"* |
 
 A `symlim` result displays through a type of this package's own, `SymlimResult`, which is not
-piracy at all. Four of the six are worth a further word:
+piracy at all. Three of the five are worth a further word:
 
   * **`show` adds `text/html` only, where `Symbolics` already has `text/latex`.** A Quarto page
     typesets a value only if it has a `text/html` method, which is why the containers needed
@@ -117,18 +116,11 @@ piracy at all. Four of the six are worth a further word:
     exists in `Symbolics` (it builds an unevaluated call), so it cannot be given this meaning,
     and [`poly_rem`](@ref) has a name of its own.
 
-  * **`Plots._show` pirates an *internal*.** The leading underscore marks it as private to
-    `Plots`, so unlike the other five it carries no API stability promise at all: a patch
-    release could rename or remove it, and the symptom would be a plot that silently stops
-    being interactive rather than an error. Measured 2026-09-11 against `Plots` v1 —
-    `_best_html_output_type` maps `:plotly => :html`, and the generic
-    `_show(::IO, ::MIME"text/html", ::Plot)` has no `:html` branch, so without this method
-    the call throws. That is what keeps it on the benign side of the test above.
-
   * **`find_zero` may one day collide.** Should `Roots` add its own `Symbolics` support,
     expect a **method-overwrite warning on load**. That is not a bug to work around: the fix
     is to delete our block, because upstream's version supersedes it. The same applies to any
-    of the six if the owning package adopts the method itself.
+    of the five if the owning package adopts the method itself — as `Plots` did for the
+    Plotly `text/html` display, whose copy here was removed in v0.17.1.
 
 ### `Nemo` is imported, and only its *name* is exported
 
