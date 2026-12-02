@@ -288,6 +288,15 @@ _check_side(side) = side in SYMLIM_SIDES ||
     throw(ArgumentError("side must be " * join(repr.(SYMLIM_SIDES[1:end-1]), ", ") *
                         " or $(repr(SYMLIM_SIDES[end])); got $(repr(side))"))
 
+# Does `ex` contain an `abs` anywhere?
+function _has_abs(ex)
+    SU = Symbolics.SymbolicUtils
+    x = _uw(ex)
+    SU.iscall(x) || return false
+    SU.operation(x) === abs && return true
+    any(_has_abs, SU.arguments(x))
+end
+
 function _resolve_abs(ex, v, c, side)
     side === :both && return ex
     s  = side === :left ? -1 : +1
@@ -534,17 +543,22 @@ Returns `nothing` when the method does not apply: an essential singularity, a
 coefficient that stays symbolic, or a numerator vanishing *slower* than the
 denominator (a pole rather than a limit).
 
-Pass `side = :left` or `:right` where the expression contains an `abs`. A series
-cannot see a sign change: `Symbolics.taylor(abs(w), w, 0:n)` returns `w`, which is
-the right answer only from the right. Given a side, each `abs` is first resolved
-against the sign its argument actually holds there, so `abs(x)/x` at `0` expands to
-`x/x` on the right and `-x/x` on the left:
+An `abs` needs a side. A series cannot see a sign change:
+`Symbolics.taylor(abs(w), w, 0:n)` returns `w`, which is the right answer only from
+the right. Given a side, each `abs` is first resolved against the sign its argument
+actually holds there, so `abs(x)/x` at `0` expands to `x/x` on the right and `-x/x`
+on the left. With the default `side = :both`, an expression containing an `abs` is
+worked out from each side and the two answers compared: the value when they agree,
+`nothing` when they differ, as for `abs(x)/x`, which has no two-sided limit:
 
 ```julia
 julia> @variables x::Real;
 
 julia> tlim(abs(x), x, x, 0; side = :right), tlim(abs(x), x, x, 0; side = :left)
 (1, -1)
+
+julia> tlim(abs(x), x, x, 0) === nothing
+true
 ```
 
 Where the sign is not settled the `abs` stays put and the method declines.
@@ -561,6 +575,13 @@ See also [`symlim`](@ref), [`lim`](@ref).
 function tlim(num, den, v, c = 0; n = 6, side = :both)
     _check_side(side)
     (_symbolic_exponent(num) || _symbolic_exponent(den)) && return nothing
+    # Two-sided with an `abs`: the series alone would give the right-hand answer
+    # (`taylor(abs(w))` is `w`), so take each side and compare.
+    if side === :both && (_has_abs(num) || _has_abs(den))
+        L = tlim(num, den, v, c; n, side = :left)
+        R = tlim(num, den, v, c; n, side = :right)
+        return (L === nothing || R === nothing || !isequal(L, R)) ? nothing : L
+    end
     try
         @variables w::Real
         num, den = _resolve_abs(num, v, c, side), _resolve_abs(den, v, c, side)

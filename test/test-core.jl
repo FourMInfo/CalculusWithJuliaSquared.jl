@@ -299,9 +299,16 @@ end
     @test symlim(sin(h)/h, h, 0)[1] == 1                     # no free parameter at all
     @test symlim(log(x)/x, x, Inf)[1] == 0
 
-    # tlim gained the same keyword, and defaults to the old behaviour
+    # tlim gained the same keyword
     @test sval(tlim(abs(x), x, x, 0; side = :right)) ==  1
     @test sval(tlim(abs(x), x, x, 0; side = :left))  == -1
+    # ...and with the default `:both`, an `abs` is worked out from each side and the
+    # answers compared (C5: it used to give the right-hand answer, `1`, unflagged).
+    @test tlim(abs(x), x, x, 0) === nothing
+    @test tlim(x, abs(x), x, 0) === nothing
+    @test tlim(abs(sin(x)), x, x, 0) === nothing
+    @test sval(tlim(abs(x) * x, 1, x, 0)) == 0           # the sides agree
+    @test sval(tlim(abs(x), 1, x, 0)) == 0
     # ...and the two sides are reported in the SAME form. `/` on two `Int`s is
     # Float64 in Julia, so the right side used to print `1.0` beside an exact
     # `-1//1` on the left -- a matched pair rendered two different ways.
