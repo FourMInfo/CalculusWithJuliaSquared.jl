@@ -508,10 +508,18 @@ ImplicitFunction(f) = ImplicitFunction{2}(f)
     ry = range(ylims[1]; stop = ylims[2], length = resolution)
     z = [f(x, y) for x in rx, y in ry]
 
-    nplot = plotattributes[:plot_object].n
     lvl = Contour.contour(collect(rx), collect(ry), z, 0.0)
     lines = Contour.lines(lvl)
-    !isempty(lines) || return p
+    # No zero of `f` in the window: an empty plot (axes and window, no curve), not an error.
+    # A series of one undrawn point carries the window; an explicit `return` inside a
+    # recipe would leave it before any series is made, and the window with it.
+    if isempty(lines)
+        @series begin
+            seriestype := :path
+            label := ""
+            [NaN], [NaN]
+        end
+    end
 
     clr = get(plotattributes, :linecolor, :dodgerblue)
     for (k, line) in enumerate(lines)
@@ -642,14 +650,15 @@ function riemann_plot!(f, a, b, n; method="right",
     elseif method == "simpsons"
         shape = (l, r, f) -> begin
             Δ = r - l
-            a, b, m = l, r, l + (r-l)/2
+            # `local`: without it these assign the enclosing function's `a`, `b`, `xs`.
+            local a, b, m = l, r, l + (r-l)/2
             parabola = x -> begin
                 tot =  f(a) * (x-m) * (x-b) / (a-m) / (a-b)
                 tot += f(m) * (x-a) * (x-b) / (m-a) / (m-b)
                 tot += f(b) * (x-a) * (x-m) / (b-a) / (b-m)
                 tot
             end
-            xs = range(0, Δ, 3)
+            local xs = range(0, Δ, 3)
             Shape(l .+ vcat(reverse(xs), xs, Δ),
                   vcat(zero.(xs), parabola.(l .+ xs), 0))
         end

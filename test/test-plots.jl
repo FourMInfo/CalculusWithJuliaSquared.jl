@@ -42,4 +42,9 @@ using Plots
     # `?newton_vis` found nothing (C7). Pin that it is attached.
     @test Base.Docs.hasdoc(CalculusWithJuliaSquared, :newton_vis)
 
+    # No zero of `f` in the window: an empty plot that keeps its window, not an
+    # `UndefVarError` (C8; the recipe returned an undefined `p`).
+    p = implicit_plot((x, y) -> x^2 + y^2 + 1)
+    @test Plots.xlims(p) == (-5.0, 5.0)
+
 end
