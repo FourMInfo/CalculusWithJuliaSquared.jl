@@ -658,7 +658,9 @@ function riemann_plot!(f, a, b, n; method="right",
                 tot += f(b) * (x-a) * (x-m) / (b-a) / (b-m)
                 tot
             end
-            local xs = range(0, Δ, 3)
+            # Enough points to draw the parabola as a curve: through only its three
+            # nodes it was two straight segments, whose area is not Simpson's value.
+            local xs = range(0, Δ, 21)
             Shape(l .+ vcat(reverse(xs), xs, Δ),
                   vcat(zero.(xs), parabola.(l .+ xs), 0))
         end

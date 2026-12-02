@@ -47,4 +47,12 @@ using Plots
     p = implicit_plot((x, y) -> x^2 + y^2 + 1)
     @test Plots.xlims(p) == (-5.0, 5.0)
 
+    # Simpson's panel is drawn as the parabola through f at l, m, r, not as two
+    # straight segments through those three points (C8). For x^3 on [0, 2] that
+    # parabola is 3x^2 - 2x; the shape's top edge is its vertices 22:42.
+    q = plot(); riemann_plot!(x -> x^3, 0, 2, 1; method = "simpsons")
+    xs, ys = q.series_list[1][:x], q.series_list[1][:y]
+    @test length(xs) == 43
+    @test all(isapprox.(ys[22:42], 3 .* xs[22:42] .^ 2 .- 2 .* xs[22:42]; atol = 1e-12))
+
 end
