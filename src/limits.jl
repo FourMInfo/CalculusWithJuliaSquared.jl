@@ -1,11 +1,11 @@
 """
     lim(f, c; n=6, m=1, dir="+-")
-    lim(f, c, dir; n-5)
+    lim(f, c, dir; n=6, m=1)
 
 Means to generate numeric table of values of `f` as `h` gets close to `c`.
 
 * `n`, `m`: powers of `10` to add (subtract) to (from) `c`.
-* `dir`: Either `"+-"` (show left and right), `"+"` (right limit), or `"-"` (left limit). Can also use functions `+`, `-`, `±`.
+* `dir`: Either `"+-"` (show left and right), `"+"` (right limit), or `"-"` (left limit). `"±"` is another way to write `"+-"`, and `"--"` another way to write `"-"`. Can also use functions `+`, `-`, `±`. Any other value is an `ArgumentError`.
 
 Example:
 
@@ -32,10 +32,18 @@ julia> lim(f, 0)
 ```
 """
 function lim(f::Function, c::Real; n::Int=6, m::Int=1, dir="+-")
-    dir = string(dir)
-    Limit(f, c, n, m, dir)
+    d = string(dir)
+    # Check first: `show` prints the right half for "+"-like values and the left half for
+    # "-"-like ones, so any other value printed an empty table, with no error.
+    d in LIM_DIRS || throw(ArgumentError("dir must be one of " *
+        join(repr.(LIM_DIRS), ", ") * " (or the functions +, -, ±); got $(repr(dir))"))
+    Limit(f, c, n, m, d)
 end
-lim(f::Function, c::Real, dir; n::Int=6, m::Int=1) = lim(f,c; n, m, dir=string(dir))
+lim(f::Function, c::Real, dir; n::Int=6, m::Int=1) = lim(f, c; n, m, dir)
+
+# The values `lim` accepts for `dir`, after `string`: the functions `+`, `-`, `±` become
+# "+", "-", "±". "±" and "--" are other spellings of "+-" and "-" (upstream's).
+const LIM_DIRS = ("+-", "+", "-", "±", "--")
 
 
 struct Limit{F,R}
@@ -270,6 +278,16 @@ end
 # settled (a zero crossing inside the sample window) the `abs` is left in place and
 # the route declines, as before — this widens what `tlim` can answer, and never
 # invents a value.
+#
+# `_resolve_abs` tests only `side === :left`, so any other value — a typo such as
+# `:lefft`, or the string "left" — was taken as the right side, silently. `symlim` and
+# `tlim` therefore both check `side` on entry against this one list.
+const SYMLIM_SIDES = (:both, :left, :right)
+
+_check_side(side) = side in SYMLIM_SIDES ||
+    throw(ArgumentError("side must be " * join(repr.(SYMLIM_SIDES[1:end-1]), ", ") *
+                        " or $(repr(SYMLIM_SIDES[end])); got $(repr(side))"))
+
 function _resolve_abs(ex, v, c, side)
     side === :both && return ex
     s  = side === :left ? -1 : +1
@@ -486,7 +504,7 @@ function _order(cs)
 end
 
 """
-    tlim(num, den, v, c = 0; n = 6)
+    tlim(num, den, v, c = 0; n = 6, side = :both)
 
 Limit of `num/den` as `v → c`, evaluated by Taylor series.
 
@@ -541,6 +559,7 @@ circular in that way, since the limit is the goal rather than a step toward it.
 See also [`symlim`](@ref), [`lim`](@ref).
 """
 function tlim(num, den, v, c = 0; n = 6, side = :both)
+    _check_side(side)
     (_symbolic_exponent(num) || _symbolic_exponent(den)) && return nothing
     try
         @variables w::Real
@@ -1111,8 +1130,7 @@ only for the work it was built for.
 See also [`tlim`](@ref), [`lim`](@ref).
 """
 function symlim(ex, v, c; side = :both, cancel = true, check = true, n = 8, secs = 10)
-    side in (:both, :left, :right) ||
-        throw(ArgumentError("side must be :both, :left or :right; got $(repr(side))"))
+    _check_side(side)
     # `Num <: Number`, so `c isa Number` does not exclude a symbolic limit point, and
     # `tan(x)` at `Num(pi)/2` died with a `MethodError` from `float(c)` deep inside a
     # numeric stage. A constant `Num` folds here; a genuinely symbolic point is refused

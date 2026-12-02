@@ -83,6 +83,19 @@ end
     @test !occursin("0.000100", str_n3)     # n=3 stops before the 4th power of 10
     @test occursin("0.000100", str_default) # default n=6 includes it
 
+    # Every accepted `dir` shows the side(s) it names; anything else is an error, not
+    # an empty table (C4: `dir = "lefft"` printed only the `c  L?` row).
+    g = x -> sin(x)/x
+    for (d, right, left) in (("+-", true, true), ("±", true, true), (±, true, true),
+                             ("+", true, false), (+, true, false),
+                             ("-", false, true), ("--", false, true), (-, false, true))
+        s = sprint(show, lim(g, 0; dir = d))
+        @test occursin(" 0.100000", s) == right
+        @test occursin("-0.100000", s) == left
+    end
+    @test_throws ArgumentError lim(g, 0; dir = "lefft")
+    @test_throws ArgumentError lim(g, 0, :left)        # `symlim`'s spelling, not `lim`'s
+
 end
 
 @testset "riemann methods" begin
@@ -301,6 +314,10 @@ end
     @test symlim(x^x * (1 + log(x)), x, 0; side = :right)[1] == -Inf
     @test symlim(log(x), x, 0; side = :left) == (nothing, :undefined_on_side)
     @test_throws ArgumentError symlim(sin(x)/x, x, 0; side = :up)
+    # `tlim` checks `side` too (C4): a typo used to give the RIGHT-hand limit, silently
+    # (the valid sides are pinned at the `sval(tlim(abs(x), …))` lines above).
+    @test_throws ArgumentError tlim(abs(x), x, x, 0; side = :lefft)
+    @test_throws ArgumentError tlim(abs(x), x, x, 0; side = "left")
 
     # -- A one-sided DOMAIN is not a disagreement. Where ex does not reach c from
     #    one direction there is nothing to disagree with, and the defined side is
