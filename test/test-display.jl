@@ -202,6 +202,8 @@ end
         :e => "a Float64", :endpoints => "numbers", :adapted_grid => "numbers",
         :unzip => "numeric arrays", :rangeclamp => "a function", :uvec => "a numeric vector",
         :lim => "a numeric table", :riemann => "a number", :fubini => "a number",
+        :isroute => "a Bool", :SYMLIM_ROUTES => "a tuple of route names",
+        :SYMLIM_SIDES => "a tuple of side names",
         :D => "a function", :tangent => "a callable line", :secant => "a callable line",
         :sign_chart => "a numeric sign chart", :SignChart => "a type",
         :numeric_roots => "floats", :root_enclosures => "certified balls",

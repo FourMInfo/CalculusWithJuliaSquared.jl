@@ -282,6 +282,13 @@ end
 # `_resolve_abs` tests only `side === :left`, so any other value — a typo such as
 # `:lefft`, or the string "left" — was taken as the right side, silently. `symlim` and
 # `tlim` therefore both check `side` on entry against this one list.
+"""
+    SYMLIM_SIDES
+
+The values the `side` keyword of [`symlim`](@ref) and [`tlim`](@ref) accepts: `:both`
+(the default), `:left`, `:right`. Any other value is an `ArgumentError`. Public, not
+exported: `CalculusWithJuliaSquared.SYMLIM_SIDES`.
+"""
 const SYMLIM_SIDES = (:both, :left, :right)
 
 _check_side(side) = side in SYMLIM_SIDES ||
@@ -960,6 +967,23 @@ end
 # result the same way without widening the piracy on `Tuple`. The routes still pass plain
 # tuples to one another; only the public `symlim` wraps.
 """
+    SYMLIM_ROUTES
+
+The routes [`symlim`](@ref) can report, in the order they are tried — the rows of the
+route table in its docstring. Public, not exported: `CalculusWithJuliaSquared.SYMLIM_ROUTES`.
+
+A route is a plain `Symbol`, so a comparison such as `r.route == :cancle` is never
+checked; [`isroute`](@ref) is. To check a name by hand: `:cancle in SYMLIM_ROUTES`.
+"""
+const SYMLIM_ROUTES = (:substitution, :cancel, :series, :reciprocal, :gruntz,
+                       :divergent_numeric, :squeeze, :composition, :sides_disagree,
+                       :undefined_on_side, :parameter_dependent, :unresolved)
+
+_check_route(route) = route in SYMLIM_ROUTES ||
+    throw(ArgumentError("unknown route $(repr(route)); the routes are " *
+                        join(repr.(SYMLIM_ROUTES), ", ")))
+
+"""
     SymlimResult
 
 What [`symlim`](@ref) returns: a limit's `value` and the `route` that found it.
@@ -968,10 +992,45 @@ It behaves as the tuple `(value, route)` it replaced: `r[1]`, `r[2]`, `v, route 
 `first`, `last` and `length` work, `r == (1, :series)` compares as the tuple does, and
 it prints as the tuple. In a notebook or rendered page it is typeset, route included.
 `Tuple(r)` gives the plain tuple.
+
+To ask which route answered, use [`isroute`](@ref), which checks the name you give.
 """
 struct SymlimResult
     value::Any
     route::Symbol
+    # Every route is checked against `SYMLIM_ROUTES` where the result is built, so a
+    # route misspelled inside this package fails the test suite instead of reaching a reader.
+    function SymlimResult(value, route::Symbol)
+        _check_route(route)
+        new(value, route)
+    end
+end
+
+"""
+    isroute(r::SymlimResult, route::Symbol)
+
+Did the `route` named answer the [`symlim`](@ref) result `r`?
+
+```jldoctest
+julia> using CalculusWithJuliaSquared
+
+julia> @variables x::Real;
+
+julia> r = symlim((x^2 - 1)/(x - 1), x, 1);
+
+julia> isroute(r, :cancel), isroute(r, :series)
+(true, false)
+```
+
+The name is checked first: one that is not a route, such as `:cancle`, is an
+`ArgumentError` that lists the routes ([`SYMLIM_ROUTES`](@ref)). That check is why this
+method exists. A route is a plain `Symbol`, so a direct comparison — `r.route == :cancle`,
+`r[2] === :cancle`, `r == (2, :cancle)` — is never checked and is silently `false`: a
+caller who compares directly takes that risk.
+"""
+function isroute(r::SymlimResult, route::Symbol)
+    _check_route(route)
+    r.route === route
 end
 
 Base.Tuple(r::SymlimResult) = (r.value, r.route)
@@ -1015,6 +1074,10 @@ honest refusal rather than a guess.
 | `:undefined_on_side` | a `side` was asked for that `ex` does not reach | — |
 | `:parameter_dependent` | the answer turns on a free parameter, or a numeric route would have to invent a value for one | — |
 | `:unresolved` | nothing worked | — |
+
+The list is also a constant, [`SYMLIM_ROUTES`](@ref). To ask which route answered, use
+[`isroute`](@ref)`(r, :cancel)`: it checks the name, where a direct comparison such as
+`r.route == :cancle` is silently `false`.
 
 ```julia
 julia> @variables x::Real;

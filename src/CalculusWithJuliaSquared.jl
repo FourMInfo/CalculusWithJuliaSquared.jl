@@ -381,7 +381,10 @@ const e = exp(1)
 export e
 
 export unzip, rangeclamp
-export lim, symlim, tlim
+export lim, symlim, tlim, isroute
+# Public but not exported (Aron 2026-10-21, 2026-12-02): consulted now and then, so
+# reachable as `CalculusWithJuliaSquared.SYMLIM_ROUTES` without entering the namespace.
+public SYMLIM_ROUTES, SYMLIM_SIDES
 export tangent, secant, D, sign_chart, SignChart
 export riemann, fubini
 export divergence, gradient, curl, ∇, uvec

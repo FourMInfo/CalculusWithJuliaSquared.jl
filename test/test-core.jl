@@ -326,6 +326,20 @@ end
     @test_throws ArgumentError tlim(abs(x), x, x, 0; side = :lefft)
     @test_throws ArgumentError tlim(abs(x), x, x, 0; side = "left")
 
+    # Routes (C6): one public list, the docstring's table in the same order; every
+    # result's route is checked where it is built; `isroute` checks the caller's name.
+    CW = CalculusWithJuliaSquared
+    @test Base.ispublic(CW, :SYMLIM_ROUTES) && !Base.isexported(CW, :SYMLIM_ROUTES)
+    @test Base.ispublic(CW, :SYMLIM_SIDES) && !Base.isexported(CW, :SYMLIM_SIDES)
+    raw = join(only(values(Base.Docs.meta(CW)[Base.Docs.Binding(CW, :symlim)].docs)).text)
+    rows = [Symbol(m.captures[1]) for m in eachmatch(r"^\| `:(\w+)` \|"m, raw)]
+    @test Tuple(rows) == CW.SYMLIM_ROUTES
+    @test_throws ArgumentError CW.SymlimResult(1, :cancle)
+    r = symlim((x^2 - 1)/(x - 1), x, 1)
+    @test isroute(r, :cancel)
+    @test !isroute(r, :series)
+    @test_throws ArgumentError isroute(r, :cancle)
+
     # -- A one-sided DOMAIN is not a disagreement. Where ex does not reach c from
     #    one direction there is nothing to disagree with, and the defined side is
     #    the limit — the ordinary reading of lim log(x) = -Inf as x -> 0. The
