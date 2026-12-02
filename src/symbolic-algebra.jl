@@ -199,6 +199,8 @@ cos(0.5235987755982988)
 ```
 
 See also [`factored_poly`](@ref), [`partial_fractions`](@ref).
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 exact_trig_values(ex) = Symbolics.Num(_exact_trig_walk(Symbolics.value(ex)))
 
@@ -347,6 +349,8 @@ julia> poly_factors(x^2 - 2, x)          # irreducible over the rationals
 ```
 
 See also [`factored_poly`](@ref), [`partial_fractions`](@ref).
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function poly_factors(ex, var)
     R, y = _nemo_ring()
@@ -398,6 +402,8 @@ julia> factored_poly(x^2 - 2, x)
 ```
 
 See also [`poly_factors`](@ref), [`partial_fractions`](@ref).
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 factored_poly(ex, var) = prod(poly_factors(ex, var))
 
@@ -472,6 +478,8 @@ On a page each term is typeset as a text writes it, e.g.
 ``-\\frac{2}{5(2x + 1)} + \\frac{3}{5(3x - 1)}``.
 
 See also [`factored_poly`](@ref), [`exact_trig_values`](@ref).
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function partial_fractions(ex, var)
     # A sum means one rational function to a reader -- `x + 1/(x + 1)` -- so put it over one
@@ -572,6 +580,8 @@ numbers.
 
 For the partial-fraction decomposition of the whole rational expression in one step, see
 [`partial_fractions`](@ref).
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function Base.divrem(a::Symbolics.Num, b::Symbolics.Num)
     var = _shared_variable(a, b)
@@ -610,6 +620,8 @@ For the remainder use [`poly_rem`](@ref), not `rem`: see its docstring for why.
     *Cautions* in the [`CalculusWithJuliaSquared`](@ref) module documentation: without it
     the call throws (`Base`'s generic `div` for two reals ends in a `MethodError`), so no
     working code changes behaviour. `÷` is `div` itself, so it follows.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 Base.div(a::Symbolics.Num, b::Symbolics.Num) = divrem(a, b)[1]
 
@@ -636,6 +648,8 @@ julia> poly_rem(x^5 - x + 1, x^2 - x + 1)
     it is not a gap this package could fill. Redefining another package's method fails
     precompilation, which is why this function has a name of its own, unlike
     [`divrem`](@ref divrem(::Symbolics.Num, ::Symbolics.Num)) and `div`.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 poly_rem(a::Symbolics.Num, b::Symbolics.Num) = divrem(a, b)[2]
 
@@ -788,6 +802,8 @@ Every subterm that is not a sum, product, quotient or integer power -- `sin(x)`,
 `π`, `x^n` -- is treated as an independent unknown. So identities *between* such terms are
 not used: `(x^2 - 2)/(x - sqrt(2))` is not reduced to `x + sqrt(2)`, since that needs
 `sqrt(2)^2 = 2`, and `sin(x)^2 + cos(x)^2` is not `1`.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function combine_fractions(ex)
     t = Symbolics.unwrap(ex)

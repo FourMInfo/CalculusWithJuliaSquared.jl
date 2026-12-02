@@ -117,6 +117,8 @@ julia> conventional_latex(expand((s - k)^2))
 
 julia> reset_conventional_default();
 ```
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function set_conventional_default(; kwargs...)
     new = Dict{Symbol, Any}()
@@ -152,6 +154,8 @@ a `NamedTuple` with fields `variables`, `order`, `factor_order` and
 ```
 
 See [`set_conventional_default`](@ref) and [`reset_conventional_default`](@ref).
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 get_conventional_default() = lock(_CL_SETTINGS_LOCK) do
     (variables               = copy(get(_CL_SETTINGS, :variables, _CL_DEFAULT_VARIABLES)),
@@ -165,6 +169,8 @@ end
 
 Undo every [`set_conventional_default`](@ref), restoring the out-of-the-box defaults, and
 return them.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function reset_conventional_default()
     lock(() -> empty!(_CL_SETTINGS), _CL_SETTINGS_LOCK)
@@ -1306,6 +1312,8 @@ quietly rearrange a published page. A leading negative never follows a space, wh
 would refuse to open as inline math. Any expression shape this does not recognise is passed
 to `Latexify` unchanged, so an unfamiliar function renders as it always did rather than
 failing. A string is returned as it is.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function conventional_latex(ex; variables = nothing, order = nothing, factor_order = nothing,
                             partial_fraction_powers = nothing)

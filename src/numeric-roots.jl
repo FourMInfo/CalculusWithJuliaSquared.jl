@@ -88,6 +88,8 @@ For real roots *with an error bound you can reason about* -- rather than a float
 accuracy is unstated -- use [`root_enclosures`](@ref).
 
 See also [`poly_factors`](@ref), [`factored_poly`](@ref).
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function numeric_roots(ex, var; real_only = false)
     R, y = _nemo_ring()
@@ -150,6 +152,8 @@ Arithmetic works and stays certified (`b + 1.0`, `b^2`, `sin(b)`, `sqrt(b)`), an
 
 Only real roots are returned; a ball is real by construction. For the complex ones, or
 for plain floats, use [`numeric_roots`](@ref).
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function root_enclosures(ex, var; bits = 128)
     bits isa Integer && bits >= 2 || throw(ArgumentError(

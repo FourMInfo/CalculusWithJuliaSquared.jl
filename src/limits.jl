@@ -30,6 +30,8 @@ julia> lim(f, 0)
 -0.01       0.9999833334166665
 -0.1        0.9983341664682815
 ```
+
+*Author: John Verzani (CalculusWithJulia.jl); revised by Claude (Anthropic).*
 """
 function lim(f::Function, c::Real; n::Int=6, m::Int=1, dir="+-")
     d = string(dir)
@@ -212,6 +214,8 @@ A numeric result must be finite. A *symbolic* result is fine too — `5x^4` is t
 answer to a limit taken in `h` — provided it no longer mentions the limit variable and
 grounds to a finite value. Requiring a `Number` here was a bug: it threw away correct
 answers for every limit carrying a parameter, and sent them to the Gruntz engine instead.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function _usable(e, v)
     x = _uw(e)
@@ -288,6 +292,8 @@ end
 The values the `side` keyword of [`symlim`](@ref) and [`tlim`](@ref) accepts: `:both`
 (the default), `:left`, `:right`. Any other value is an `ArgumentError`. Public, not
 exported: `CalculusWithJuliaSquared.SYMLIM_SIDES`.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 const SYMLIM_SIDES = (:both, :left, :right)
 
@@ -362,6 +368,8 @@ What the samples on ONE side of `c` say. `s` is `+1` for the right, `-1` for the
 
 Testing the *increments* rather than the magnitude is what catches logarithmic
 divergence, which grows by a constant per decade and never passes a fixed threshold.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function _side(ex, v, c, s; hs = _SIDE_HS)
     f = try
@@ -578,6 +586,8 @@ Taylor series of `sin` assumes the answer. Computing `lim sin(x)/x` is not
 circular in that way, since the limit is the goal rather than a step toward it.
 
 See also [`symlim`](@ref), [`lim`](@ref).
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function tlim(num, den, v, c = 0; n = 6, side = :both)
     _check_side(side)
@@ -974,6 +984,8 @@ route table in its docstring. Public, not exported: `CalculusWithJuliaSquared.SY
 
 A route is a plain `Symbol`, so a comparison such as `r.route == :cancle` is never
 checked; [`isroute`](@ref) is. To check a name by hand: `:cancle in SYMLIM_ROUTES`.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 const SYMLIM_ROUTES = (:substitution, :cancel, :series, :reciprocal, :gruntz,
                        :divergent_numeric, :squeeze, :composition, :sides_disagree,
@@ -994,6 +1006,8 @@ it prints as the tuple. In a notebook or rendered page it is typeset, route incl
 `Tuple(r)` gives the plain tuple.
 
 To ask which route answered, use [`isroute`](@ref), which checks the name you give.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 struct SymlimResult
     value::Any
@@ -1027,6 +1041,8 @@ The name is checked first: one that is not a route, such as `:cancle`, is an
 method exists. A route is a plain `Symbol`, so a direct comparison — `r.route == :cancle`,
 `r[2] === :cancle`, `r == (2, :cancle)` — is never checked and is silently `false`: a
 caller who compares directly takes that risk.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function isroute(r::SymlimResult, route::Symbol)
     _check_route(route)
@@ -1212,6 +1228,8 @@ only for the work it was built for.
     `exp(-x)·sin(x)`, `x/sqrt(x^2+4)` — and the answer is `:unresolved`.
 
 See also [`tlim`](@ref), [`lim`](@ref).
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function symlim(ex, v, c; side = :both, cancel = true, check = true, n = 8, secs = 10)
     _check_side(side)

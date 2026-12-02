@@ -57,6 +57,8 @@ julia> gradient(x * y, [x, y])
     [`CalculusWithJuliaSquared`](@ref) module documentation: every call above throws
     without it (`MethodError`, or with the variables an outright error), so no working
     code changes behaviour.
+
+*Author: John Verzani (CalculusWithJulia.jl); ported to Symbolics by Claude (Anthropic).*
 """
 gradient(ex::Symbolics.Num, vars::AbstractArray = _sorted_variables(ex)) =
     Symbolics.gradient(ex, collect(vars))
@@ -155,6 +157,8 @@ equivalent. These methods are that extension's mirror image, with
     Should `Roots` ever ship its own `Symbolics` support, expect a **method-overwrite
     warning on load**. That is not a bug to work around — the fix is to delete this
     block, because upstream's version supersedes it.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 Roots.find_zeros(f::_SymbolicRootInput, a, b = nothing; kwargs...) =
     Roots.find_zeros(_symbolic_callable(f), a, b; kwargs...)

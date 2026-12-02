@@ -60,6 +60,8 @@ fubini(f, (0,(x,y) ->  x+ y), (0, x -> x), (0,1))
 
 !!! Note
     This uses nested calls to `quadgk`. The use of `hcubature` is recommended, typically after a change of variables to make a rectangular domain. The relative tolerance increases at each nested level.
+
+*Author: John Verzani (CalculusWithJulia.jl); revised by Claude (Anthropic).*
 """
 fubini(f, dx; rtol=missing, kws...) = _fubini_quad(f, dx, rtol; kws...)
 

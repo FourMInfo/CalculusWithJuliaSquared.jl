@@ -32,6 +32,8 @@ using Plots.RecipesBase
    trimplot(f, a, b, c=20; kwargs...)
 
 Plot f over [a,b] but break graph if it exceeds c in absolute value.
+
+*Author: John Verzani (CalculusWithJulia.jl); revised by Claude (Anthropic).*
 """
 function trimplot(f, a, b, c=20; color=:black, legend=false, kwargs...)
     plot(rangeclamp(f, c), a, b; color=color, legend=legend, kwargs...)
@@ -623,6 +625,7 @@ Add visualization of riemann sum in a layer.
 * `method`: one of `right`, `left`, `trapezoid`, `simpsons`
 * `fill`: to specify fill color, something like `("green", 0.25, 0)` will fill in green with an alpha transparency.
 
+*Author: John Verzani (CalculusWithJulia.jl); revised by Claude (Anthropic).*
 """
 function riemann_plot(f, a, b, n; method="right", fill=nothing, kwargs...)
     plot(f, a, b; legend=false, kwargs...)
