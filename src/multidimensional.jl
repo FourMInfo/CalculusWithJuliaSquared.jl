@@ -92,8 +92,13 @@ gradient(f::Function) = (x, xs...) -> ForwardDiff.gradient(f, vcat(x, xs...))
 
 """
     curl(F)
+    curl(F, vars)
 
 Find curl of a 2 or 3-D vector field.
+
+For a symbolic field `F`, the curl with respect to `vars`. Leave `vars` out and every
+variable in `F` is used, sorted by name, as for [`gradient`](@ref). A field such as
+`[-y, x, 0]` has no `z` in it, so give the variables: `curl([-y, x, 0], [x, y, z])`.
 """
 function curl(J::Matrix)
     if size(J) == (2,2)
@@ -113,8 +118,13 @@ curl(F::Function) = (pt, pts...) -> curl(F, vcat(pt, pts...))
 
 """
     divergence(F)
+    divergence(F, vars)
 
-Find divergence of a 3-D vector vield.
+Find divergence of a 3-D vector field.
+
+For a symbolic field `F`, the divergence with respect to `vars`. Leave `vars` out and
+every variable in `F` is used, sorted by name, as for [`gradient`](@ref); give them when
+a component leaves one out.
 """
 divergence(F::Tuple) = divergence(F[1], F[2])
 divergence(F::Function, pt) = sum(diag(ForwardDiff.jacobian(F, float.(pt))))
