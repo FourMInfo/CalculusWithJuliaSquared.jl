@@ -84,7 +84,7 @@ end
 ## -----------------------------------
 
 
-## The numeric gradient; the symbolic gradient is defined in the Symbolics extension.
+## The numeric gradient; the symbolic gradient is in `symbolics.jl` (Symbolics is a hard dependency).
 import ForwardDiff: gradient
 
 gradient(f::Function) = (x, xs...) -> ForwardDiff.gradient(f, vcat(x, xs...))
@@ -127,7 +127,7 @@ divergence(F::Function) = (pt, pts...) -> divergence(F, vcat(pt, pts...))
 struct DelOperator end
 const ∇ = DelOperator()
 
-## For symbolic objects, these use `free_symbols(ex)` to find variables
+## For symbolic objects, these use `Symbolics.get_variables(ex)` to find variables
 ## this *may* not be right if sorting isn't as desired, or variables don't
 ## appear in the formula
 (::DelOperator)(f) = return gradient(f)

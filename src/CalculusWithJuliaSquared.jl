@@ -35,7 +35,7 @@ factors of a product are ordered and which way partial-fraction powers run.
 
 * The `SpecialFunctions` is loaded giving access to a few special functions used in these notes, e.g., `airyai`, `gamma`
 
-* The `ForwardDiff` package is loaded giving access to its  `derivative`,  `gradient`, `jacobian`, and `hessian` functions for finding automatic derivatives of functions. In addition, this package defines `'` (for functions) to return a derivative (which commits [type piracy](https://docs.julialang.org/en/v1/manual/style-guide/index.html#Avoid-type-piracy-1)), `∇` to find the gradient (`∇(f)`), the divergence (`∇⋅F`). and the curl (`∇×F`), along with `divergence` and `curl`.
+* The `ForwardDiff` package is loaded and its module name exported, so its `derivative`, `jacobian` and `hessian` are available as `ForwardDiff.derivative` and so on. Its `gradient` is available unqualified, because this package adds two methods to it (see *Cautions* below). This package also defines `'` on functions to return a derivative (also under *Cautions*), and `∇` for the gradient (`∇(f)`), the divergence (`∇⋅F`) and the curl (`∇×F`), along with `divergence` and `curl`.
 
 
 * The `LinearAlgebra` package is loaded for access to several of its functions for working with vectors `norm`, `cdot` (`⋅`), `cross` (`×`), `det`.
@@ -80,7 +80,7 @@ It matters because Julia's method tables are **global**: such a method is visibl
 package in the session, not only to code that calls into this one. Loading this package can
 therefore change how *unrelated* code behaves, which is why the practice is discouraged.
 
-This package commits it five times, each deliberately, and each passing the same test:
+This package commits it seven times, each deliberately, and each passing the same test:
 
 > **The benign test.** Every call the pirated method answers is a call that would otherwise
 > have **thrown** — a `MethodError`, or an outright error. No working code changes its
@@ -88,7 +88,7 @@ This package commits it five times, each deliberately, and each passing the same
 > coupled packages that "separate features from definitions" is the ground these stand on.
 
 A piracy that changed the *result* of a call that already worked would not pass that test,
-and none of the five below does.
+and none of the seven below does.
 
 | method | what it adds | without it |
 |:--|:--|:--|
@@ -97,9 +97,11 @@ and none of the five below does.
 | `Roots.find_zero`, `find_zeros`, `ZeroProblem` on a symbolic expression or `~` equation | solving `find_zero(x^3 - x + 1, (-2, -1))` directly, mirroring the `SymPy` extension `Roots` already ships | `MethodError` |
 | `Base.divrem` on two `Symbolics.Num`s | Euclidean division of polynomials, `a = b*q + r` with `deg r < deg b` | `MethodError` |
 | `Base.div` on two `Symbolics.Num`s, and so `÷` | the quotient of that division | `MethodError` |
+| `ForwardDiff.gradient` on a function alone, with no point | the gradient as a function of the point: with `f(v) = v[1]^2 + v[2]^2`, `gradient(f)(1, 2)` is `[2, 4]` | `MethodError` |
+| `ForwardDiff.gradient` on a `Symbolics.Num`, with or without its variables | the symbolic gradient: `gradient(x^2 + y^2, [x, y])` is `[2x, 2y]` | `MethodError`; with the variables, an outright error |
 
 A `symlim` result displays through a type of this package's own, `SymlimResult`, which is not
-piracy at all. Three of the five are worth a further word:
+piracy at all. Three of the seven are worth a further word:
 
   * **`show` adds `text/html` only, where `Symbolics` already has `text/latex`.** A Quarto page
     typesets a value only if it has a `text/html` method, which is why the containers needed
@@ -119,7 +121,7 @@ piracy at all. Three of the five are worth a further word:
   * **`find_zero` may one day collide.** Should `Roots` add its own `Symbolics` support,
     expect a **method-overwrite warning on load**. That is not a bug to work around: the fix
     is to delete our block, because upstream's version supersedes it. The same applies to any
-    of the five if the owning package adopts the method itself — as `Plots` did for the
+    of the seven if the owning package adopts the method itself — as `Plots` did for the
     Plotly `text/html` display, whose copy here was removed in v0.17.1.
 
 ### `Nemo` is imported, and only its *name* is exported
