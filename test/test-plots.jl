@@ -38,4 +38,8 @@ using Plots
     V(x,y,z) = [-y, x, 0]
     vectorfieldplot3d(V, nx=4, ny=4, nz=3)
 
+    # A comment between a docstring and its function detaches the docstring, so
+    # `?newton_vis` found nothing (C7). Pin that it is attached.
+    @test Base.Docs.hasdoc(CalculusWithJuliaSquared, :newton_vis)
+
 end

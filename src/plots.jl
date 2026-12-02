@@ -534,10 +534,26 @@ implicit_plot!(p::Plots.RecipesBase.AbstractPlot, f; kwargs...) =
 
 ## simple visualization
 ## ----
+# don't like should just provide ! method
 """
     newton_vis(f, x0, a=Inf, b=-Inf; steps=5, kwargs...)
+
+Draw `steps` steps of Newton's method for `f`, starting from `x0`, and return the plot.
+
+The plot shows the graph of `f` and the x-axis. Each step draws a vertical line from the
+current iterate up to the graph, then the tangent line from there down to the next
+iterate; every iterate is marked on the x-axis.
+
+By default the plot spans only the iterates, from the smallest to the largest. Give `a`
+and `b` to widen it to at least `[a, b]`, e.g. to see where the iterates sit on the whole
+graph. Other keyword arguments go to `plot`.
+
+`f` must be a function of one number: the derivative is taken as `f'`, which this
+package defines for functions (see *Cautions* in the [`CalculusWithJuliaSquared`](@ref)
+module documentation).
+
+To add the same trace to a plot you already have, use [`newton_plot!`](@ref).
 """
-# don't like should just provide ! method
 function newton_vis(f, x0, a=Inf,b=-Inf; steps=5, kwargs...)
     xs = Float64[x0]
     for i in 1:steps
