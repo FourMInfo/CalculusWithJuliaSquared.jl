@@ -38,4 +38,21 @@ using Plots
     V(x,y,z) = [-y, x, 0]
     vectorfieldplot3d(V, nx=4, ny=4, nz=3)
 
+    # A comment between a docstring and its function detaches the docstring, so
+    # `?newton_vis` found nothing (C7). Pin that it is attached.
+    @test Base.Docs.hasdoc(CalculusWithJuliaSquared, :newton_vis)
+
+    # No zero of `f` in the window: an empty plot that keeps its window, not an
+    # `UndefVarError` (C8; the recipe returned an undefined `p`).
+    p = implicit_plot((x, y) -> x^2 + y^2 + 1)
+    @test Plots.xlims(p) == (-5.0, 5.0)
+
+    # Simpson's panel is drawn as the parabola through f at l, m, r, not as two
+    # straight segments through those three points (C8). For x^3 on [0, 2] that
+    # parabola is 3x^2 - 2x; the shape's top edge is its vertices 22:42.
+    q = plot(); riemann_plot!(x -> x^3, 0, 2, 1; method = "simpsons")
+    xs, ys = q.series_list[1][:x], q.series_list[1][:y]
+    @test length(xs) == 43
+    @test all(isapprox.(ys[22:42], 3 .* xs[22:42] .^ 2 .- 2 .* xs[22:42]; atol = 1e-12))
+
 end

@@ -84,7 +84,7 @@ end
 ## -----------------------------------
 
 
-## The numeric gradient; the symbolic gradient is defined in the Symbolics extension.
+## The numeric gradient; the symbolic gradient is in `symbolics.jl` (Symbolics is a hard dependency).
 import ForwardDiff: gradient
 
 gradient(f::Function) = (x, xs...) -> ForwardDiff.gradient(f, vcat(x, xs...))
@@ -92,8 +92,15 @@ gradient(f::Function) = (x, xs...) -> ForwardDiff.gradient(f, vcat(x, xs...))
 
 """
     curl(F)
+    curl(F, vars)
 
 Find curl of a 2 or 3-D vector field.
+
+For a symbolic field `F`, the curl with respect to `vars`. Leave `vars` out and every
+variable in `F` is used, sorted by name, as for [`gradient`](@ref). A field such as
+`[-y, x, 0]` has no `z` in it, so give the variables: `curl([-y, x, 0], [x, y, z])`.
+
+*Author: John Verzani (CalculusWithJulia.jl); ported to Symbolics by Claude (Anthropic).*
 """
 function curl(J::Matrix)
     if size(J) == (2,2)
@@ -113,8 +120,15 @@ curl(F::Function) = (pt, pts...) -> curl(F, vcat(pt, pts...))
 
 """
     divergence(F)
+    divergence(F, vars)
 
-Find divergence of a 3-D vector vield.
+Find divergence of a 3-D vector field.
+
+For a symbolic field `F`, the divergence with respect to `vars`. Leave `vars` out and
+every variable in `F` is used, sorted by name, as for [`gradient`](@ref); give them when
+a component leaves one out.
+
+*Author: John Verzani (CalculusWithJulia.jl); ported to Symbolics by Claude (Anthropic).*
 """
 divergence(F::Tuple) = divergence(F[1], F[2])
 divergence(F::Function, pt) = sum(diag(ForwardDiff.jacobian(F, float.(pt))))
@@ -127,7 +141,7 @@ divergence(F::Function) = (pt, pts...) -> divergence(F, vcat(pt, pts...))
 struct DelOperator end
 const ∇ = DelOperator()
 
-## For symbolic objects, these use `free_symbols(ex)` to find variables
+## For symbolic objects, these use `Symbolics.get_variables(ex)` to find variables
 ## this *may* not be right if sorting isn't as desired, or variables don't
 ## appear in the formula
 (::DelOperator)(f) = return gradient(f)

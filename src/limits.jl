@@ -1,11 +1,11 @@
 """
     lim(f, c; n=6, m=1, dir="+-")
-    lim(f, c, dir; n-5)
+    lim(f, c, dir; n=6, m=1)
 
 Means to generate numeric table of values of `f` as `h` gets close to `c`.
 
 * `n`, `m`: powers of `10` to add (subtract) to (from) `c`.
-* `dir`: Either `"+-"` (show left and right), `"+"` (right limit), or `"-"` (left limit). Can also use functions `+`, `-`, `±`.
+* `dir`: Either `"+-"` (show left and right), `"+"` (right limit), or `"-"` (left limit). `"±"` is another way to write `"+-"`, and `"--"` another way to write `"-"`. Can also use functions `+`, `-`, `±`. Any other value is an `ArgumentError`.
 
 Example:
 
@@ -30,12 +30,22 @@ julia> lim(f, 0)
 -0.01       0.9999833334166665
 -0.1        0.9983341664682815
 ```
+
+*Author: John Verzani (CalculusWithJulia.jl); revised by Claude (Anthropic).*
 """
 function lim(f::Function, c::Real; n::Int=6, m::Int=1, dir="+-")
-    dir = string(dir)
-    Limit(f, c, n, m, dir)
+    d = string(dir)
+    # Check first: `show` prints the right half for "+"-like values and the left half for
+    # "-"-like ones, so any other value printed an empty table, with no error.
+    d in LIM_DIRS || throw(ArgumentError("dir must be one of " *
+        join(repr.(LIM_DIRS), ", ") * " (or the functions +, -, ±); got $(repr(dir))"))
+    Limit(f, c, n, m, d)
 end
-lim(f::Function, c::Real, dir; n::Int=6, m::Int=1) = lim(f,c; n, m, dir=string(dir))
+lim(f::Function, c::Real, dir; n::Int=6, m::Int=1) = lim(f, c; n, m, dir)
+
+# The values `lim` accepts for `dir`, after `string`: the functions `+`, `-`, `±` become
+# "+", "-", "±". "±" and "--" are other spellings of "+-" and "-" (upstream's).
+const LIM_DIRS = ("+-", "+", "-", "±", "--")
 
 
 struct Limit{F,R}
@@ -152,7 +162,7 @@ end
 #
 # `Symbolics` computes no limits of its own. `SymbolicLimits` supplies a Gruntz
 # engine, but it is built for log-exponential asymptotics at infinity and, as of
-# v1.1.5, returns silently wrong values for several ordinary calculus inputs. The
+# v1.2.2, returns silently wrong values for several ordinary calculus inputs. The
 # staged approach below reaches for it last, after the routes that are both exact
 # and reliable: substitution, cancellation, and series comparison.
 # ----------------------------------------------------------------------------
@@ -204,6 +214,8 @@ A numeric result must be finite. A *symbolic* result is fine too — `5x^4` is t
 answer to a limit taken in `h` — provided it no longer mentions the limit variable and
 grounds to a finite value. Requiring a `Number` here was a bug: it threw away correct
 answers for every limit carrying a parameter, and sent them to the Gruntz engine instead.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function _usable(e, v)
     x = _uw(e)
@@ -270,6 +282,34 @@ end
 # settled (a zero crossing inside the sample window) the `abs` is left in place and
 # the route declines, as before — this widens what `tlim` can answer, and never
 # invents a value.
+#
+# `_resolve_abs` tests only `side === :left`, so any other value — a typo such as
+# `:lefft`, or the string "left" — was taken as the right side, silently. `symlim` and
+# `tlim` therefore both check `side` on entry against this one list.
+"""
+    SYMLIM_SIDES
+
+The values the `side` keyword of [`symlim`](@ref) and [`tlim`](@ref) accepts: `:both`
+(the default), `:left`, `:right`. Any other value is an `ArgumentError`. Public, not
+exported: `CalculusWithJuliaSquared.SYMLIM_SIDES`.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
+"""
+const SYMLIM_SIDES = (:both, :left, :right)
+
+_check_side(side) = side in SYMLIM_SIDES ||
+    throw(ArgumentError("side must be " * join(repr.(SYMLIM_SIDES[1:end-1]), ", ") *
+                        " or $(repr(SYMLIM_SIDES[end])); got $(repr(side))"))
+
+# Does `ex` contain an `abs` anywhere?
+function _has_abs(ex)
+    SU = Symbolics.SymbolicUtils
+    x = _uw(ex)
+    SU.iscall(x) || return false
+    SU.operation(x) === abs && return true
+    any(_has_abs, SU.arguments(x))
+end
+
 function _resolve_abs(ex, v, c, side)
     side === :both && return ex
     s  = side === :left ? -1 : +1
@@ -328,6 +368,8 @@ What the samples on ONE side of `c` say. `s` is `+1` for the right, `-1` for the
 
 Testing the *increments* rather than the magnitude is what catches logarithmic
 divergence, which grows by a constant per decade and never passes a fixed threshold.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function _side(ex, v, c, s; hs = _SIDE_HS)
     f = try
@@ -486,14 +528,15 @@ function _order(cs)
 end
 
 """
-    tlim(num, den, v, c = 0; n = 6)
+    tlim(num, den, v, c = 0; n = 6, side = :both)
 
 Limit of `num/den` as `v → c`, evaluated by Taylor series.
 
 Both parts are expanded about `c` and compared by **leading order**: when the two
 series start at the same power the limit is the ratio of their leading
 coefficients; when the numerator starts higher the limit is `0`. The answer comes
-back as an exact `Rational` wherever the coefficients are exact.
+back exact wherever the coefficients are exact: a `Rational` such as `1//2`, or an
+integer when the ratio is a whole number (`1`, not `1//1`).
 
 This reaches the limits `SymbolicLimits` declines outright — anything involving
 trigonometric functions or roots — because a series turns them into polynomials:
@@ -502,7 +545,7 @@ trigonometric functions or roots — because a series turns them into polynomial
 julia> @variables x::Real;
 
 julia> tlim(sin(x), x, x)
-1//1
+1
 
 julia> tlim(1 - cos(x), x^2, x)
 1//2
@@ -515,17 +558,22 @@ Returns `nothing` when the method does not apply: an essential singularity, a
 coefficient that stays symbolic, or a numerator vanishing *slower* than the
 denominator (a pole rather than a limit).
 
-Pass `side = :left` or `:right` where the expression contains an `abs`. A series
-cannot see a sign change: `Symbolics.taylor(abs(w), w, 0:n)` returns `w`, which is
-the right answer only from the right. Given a side, each `abs` is first resolved
-against the sign its argument actually holds there, so `abs(x)/x` at `0` expands to
-`x/x` on the right and `-x/x` on the left:
+An `abs` needs a side. A series cannot see a sign change:
+`Symbolics.taylor(abs(w), w, 0:n)` returns `w`, which is the right answer only from
+the right. Given a side, each `abs` is first resolved against the sign its argument
+actually holds there, so `abs(x)/x` at `0` expands to `x/x` on the right and `-x/x`
+on the left. With the default `side = :both`, an expression containing an `abs` is
+worked out from each side and the two answers compared: the value when they agree,
+`nothing` when they differ, as for `abs(x)/x`, which has no two-sided limit:
 
 ```julia
 julia> @variables x::Real;
 
 julia> tlim(abs(x), x, x, 0; side = :right), tlim(abs(x), x, x, 0; side = :left)
 (1, -1)
+
+julia> tlim(abs(x), x, x, 0) === nothing
+true
 ```
 
 Where the sign is not settled the `abs` stays put and the method declines.
@@ -538,9 +586,19 @@ Taylor series of `sin` assumes the answer. Computing `lim sin(x)/x` is not
 circular in that way, since the limit is the goal rather than a step toward it.
 
 See also [`symlim`](@ref), [`lim`](@ref).
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function tlim(num, den, v, c = 0; n = 6, side = :both)
+    _check_side(side)
     (_symbolic_exponent(num) || _symbolic_exponent(den)) && return nothing
+    # Two-sided with an `abs`: the series alone would give the right-hand answer
+    # (`taylor(abs(w))` is `w`), so take each side and compare.
+    if side === :both && (_has_abs(num) || _has_abs(den))
+        L = tlim(num, den, v, c; n, side = :left)
+        R = tlim(num, den, v, c; n, side = :right)
+        return (L === nothing || R === nothing || !isequal(L, R)) ? nothing : L
+    end
     try
         @variables w::Real
         num, den = _resolve_abs(num, v, c, side), _resolve_abs(den, v, c, side)
@@ -919,18 +977,76 @@ end
 # result the same way without widening the piracy on `Tuple`. The routes still pass plain
 # tuples to one another; only the public `symlim` wraps.
 """
+    SYMLIM_ROUTES
+
+The routes [`symlim`](@ref) can report, in the order they are tried — the rows of the
+route table in its docstring. Public, not exported: `CalculusWithJuliaSquared.SYMLIM_ROUTES`.
+
+A route is a plain `Symbol`, so a comparison such as `r.route == :cancle` is never
+checked; [`isroute`](@ref) is. To check a name by hand: `:cancle in SYMLIM_ROUTES`.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
+"""
+const SYMLIM_ROUTES = (:substitution, :cancel, :series, :reciprocal, :gruntz,
+                       :divergent_numeric, :squeeze, :composition, :sides_disagree,
+                       :undefined_on_side, :parameter_dependent, :unresolved)
+
+_check_route(route) = route in SYMLIM_ROUTES ||
+    throw(ArgumentError("unknown route $(repr(route)); the routes are " *
+                        join(repr.(SYMLIM_ROUTES), ", ")))
+
+"""
     SymlimResult
 
 What [`symlim`](@ref) returns: a limit's `value` and the `route` that found it.
 
 It behaves as the tuple `(value, route)` it replaced: `r[1]`, `r[2]`, `v, route = r`,
-`first`, `last` and `length` work, `r == (1//1, :series)` compares as the tuple does, and
+`first`, `last` and `length` work, `r == (1, :series)` compares as the tuple does, and
 it prints as the tuple. In a notebook or rendered page it is typeset, route included.
 `Tuple(r)` gives the plain tuple.
+
+To ask which route answered, use [`isroute`](@ref), which checks the name you give.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 struct SymlimResult
     value::Any
     route::Symbol
+    # Every route is checked against `SYMLIM_ROUTES` where the result is built, so a
+    # route misspelled inside this package fails the test suite instead of reaching a reader.
+    function SymlimResult(value, route::Symbol)
+        _check_route(route)
+        new(value, route)
+    end
+end
+
+"""
+    isroute(r::SymlimResult, route::Symbol)
+
+Did the `route` named answer the [`symlim`](@ref) result `r`?
+
+```jldoctest
+julia> using CalculusWithJuliaSquared
+
+julia> @variables x::Real;
+
+julia> r = symlim((x^2 - 1)/(x - 1), x, 1);
+
+julia> isroute(r, :cancel), isroute(r, :series)
+(true, false)
+```
+
+The name is checked first: one that is not a route, such as `:cancle`, is an
+`ArgumentError` that lists the routes ([`SYMLIM_ROUTES`](@ref)). That check is why this
+method exists. A route is a plain `Symbol`, so a direct comparison — `r.route == :cancle`,
+`r[2] === :cancle`, `r == (2, :cancle)` — is never checked and is silently `false`: a
+caller who compares directly takes that risk.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
+"""
+function isroute(r::SymlimResult, route::Symbol)
+    _check_route(route)
+    r.route === route
 end
 
 Base.Tuple(r::SymlimResult) = (r.value, r.route)
@@ -975,6 +1091,10 @@ honest refusal rather than a guess.
 | `:parameter_dependent` | the answer turns on a free parameter, or a numeric route would have to invent a value for one | — |
 | `:unresolved` | nothing worked | — |
 
+The list is also a constant, [`SYMLIM_ROUTES`](@ref). To ask which route answered, use
+[`isroute`](@ref)`(r, :cancel)`: it checks the name, where a direct comparison such as
+`r.route == :cancle` is silently `false`.
+
 ```julia
 julia> @variables x::Real;
 
@@ -982,7 +1102,7 @@ julia> symlim((x^2 - 1)/(x - 1), x, 1)
 (2, :cancel)
 
 julia> symlim(sin(x)/x, x, 0)
-(1//1, :series)
+(1, :series)
 
 julia> symlim(log(x)/x, x, Inf)
 (0, :gruntz)
@@ -994,10 +1114,10 @@ julia> symlim(abs(x)/x, x, 0)
 (nothing, :sides_disagree)
 
 julia> symlim(abs(x)/x, x, 0; side = :right)
-(1//1, :series)
+(1, :series)
 
 julia> symlim(abs(x)/x, x, 0; side = :left)
-(-1//1, :series)
+(-1, :series)
 
 julia> symlim(floor(x), x, 0; side = :right), symlim(floor(x), x, 0; side = :left)
 ((0, :substitution), (-1, :squeeze))
@@ -1042,7 +1162,7 @@ genuine two-sided disagreement is refused.
 
 `Symbolics` computes no limits itself; the available engine, `SymbolicLimits`,
 implements the Gruntz algorithm for log-exponential asymptotics at infinity. It is
-excellent at that and unreliable elsewhere. As of v1.1.5 it does not cancel common
+excellent at that and unreliable elsewhere. As of v1.2.2 it does not cancel common
 factors, so `limit((x^2-1)/(x-1), x, 1)` returns `0` rather than `2` — with its
 assumption set reporting confidence. Cancelling and series comparison are tried
 first because they are both exact and dependable; the engine is asked last, and
@@ -1092,10 +1212,11 @@ only for the work it was built for.
     midpoint. **A float from this route means bounded, not derived** —
     `(2/3)(1 - (1/4)^(n+1))` at infinity is `0.6666…` here and `2//3` from the Gruntz
     engine after the `a^m → e^{m·log a}` rewrite, and the difference is the point.
-  * **`log` divergence cannot be delegated.** `SymbolicLimits.limit(log(u), u, 0,
-    :right)` returns `0` rather than `-Inf` (v1.1.5). That answer now fails the
-    `check` comparison and is discarded, and the numeric increment test supplies
-    the `-Inf` — load-bearing, not a convenience.
+  * **The engine's answers are checked, not trusted.** Uncancelled,
+    `SymbolicLimits.limit((u^3-1)/(u-1), u, 1)` returns `0` rather than `3`
+    (v1.2.2). Such an answer fails the `check` comparison against the numeric
+    evidence and is discarded — load-bearing, not a convenience. (Until v1.2.2 the
+    engine also returned `0` for `log(u)` at `0⁺`; it now returns `-Inf`.)
   * **Unknown symbolic exponents.** The order of `x^k` is `k`, so the limit of
     `sin(sin(x^2))/x^k` at `0` is `0`, `1` or `∞` depending on `k` alone. The
     series route declines rather than picking one; substitute a concrete `k`, or
@@ -1107,10 +1228,11 @@ only for the work it was built for.
     `exp(-x)·sin(x)`, `x/sqrt(x^2+4)` — and the answer is `:unresolved`.
 
 See also [`tlim`](@ref), [`lim`](@ref).
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 function symlim(ex, v, c; side = :both, cancel = true, check = true, n = 8, secs = 10)
-    side in (:both, :left, :right) ||
-        throw(ArgumentError("side must be :both, :left or :right; got $(repr(side))"))
+    _check_side(side)
     # `Num <: Number`, so `c isa Number` does not exclude a symbolic limit point, and
     # `tan(x)` at `Num(pi)/2` died with a `MethodError` from `float(c)` deep inside a
     # numeric stage. A constant `Num` folds here; a genuinely symbolic point is refused
@@ -1233,8 +1355,8 @@ function _symlim(ex, v, c, cancel, check, n, secs, side, depth = 0)
     end
 
     # 4. the Gruntz engine, last and time-boxed. Its answer is checked like any
-    #    other — this is what demotes `limit(log(u), u, 0, :right) -> 0` (v1.1.5)
-    #    rather than passing it on.
+    #    other — this is what demotes an uncancelled `limit((u^3-1)/(u-1), u, 1) -> 0`
+    #    (v1.2.2) rather than passing it on.
     #    A free parameter makes each of the three numeric answers below a statement
     #    about the grounding sample, not the parameter — see `_param_dependent`.
     g = _gruntz(ex, v, c; secs, side)

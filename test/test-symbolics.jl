@@ -27,8 +27,19 @@ end
     @test isequal(c[2], 0)
     @test isequal(c[3], 2)
 
-    # default `vars` argument (inferred via Symbolics.get_variables) should also work
-    @test isequal(gradient(f), Symbolics.gradient(f, collect(Symbolics.get_variables(f))))
+    # Default `vars`: the variables in the expression, SORTED BY NAME (as SymPy's
+    # `free_symbols` was upstream). Pin the meaning, not `get_variables`' own order, which
+    # gives `[y, x]` for `x^2 + y^2` and once made the divergence below come out as `0`.
+    @test isequal(gradient(x^2 + y^2), [2x, 2y])
+    @test isequal(gradient(x * y), [y, x])
+    @test isequal(∇(x^2 + y^2), [2x, 2y])
+    @test isequal(divergence([x^2, y^2, z^2]), 2x + 2y + 2z)
+    @test isequal(curl([-y, x]), 2)
+
+    # A component with no variable in it (`0`) drops one: ask for the variables, by name.
+    @test_throws ArgumentError curl([-y, x, 0])
+    @test_throws ArgumentError divergence([x * y, y * z])
+    @test isequal(curl([-y, x, 0], [x, y, z]), [0, 0, 2])
 
 end
 

@@ -21,30 +21,10 @@ import Plots: plot, plot!, scatter, scatter!, Shape, current,
 
 using Plots.RecipesBase
 
-"""
-    Plots._show(io, ::MIME"text/html", plt::Plots.Plot{Plots.PlotlyBackend})
-
-Write a Plotly plot as its HTML **body** rather than as a standalone document, so the
-figure embeds in a rendered page — a Quarto chapter, a Jupyter cell — and stays
-interactive. Inherited from upstream `CalculusWithJulia`, which kept it behind a `Plots`
-package extension; here `Plots` is a hard dependency, so it lives in the package proper.
-
-!!! note "This method is type piracy"
-    Both `Plots._show` and `Plots.Plot` belong to `Plots`. It is benign in the sense set
-    out under *Cautions* in the [`CalculusWithJuliaSquared`](@ref) module documentation:
-    measured 2026-09-11, `Plots._best_html_output_type` maps `:plotly => :html` while the
-    generic `_show(::IO, ::MIME"text/html", ::Plot)` handles only `:png` and `:svg`, so
-    without this method the call throws *"only png or svg allowed. got: :html"*. Nothing
-    that previously worked changes.
-
-    Unlike the other four, this one pirates an **internal**: the leading underscore means
-    `Plots` promises nothing about it across releases. If a future `Plots` renames or
-    removes `_show`, the symptom is a plot that quietly stops being interactive, not a
-    load error — so re-check it when `Plots` takes a major bump.
-"""
-function Plots._show(io::IO, ::MIME"text/html", plt::Plots.Plot{Plots.PlotlyBackend})
-    write(io, Plots.html_body(plt))
-end
+# Until v0.17.1 this file pirated `Plots._show(::IO, ::MIME"text/html", ::Plot{PlotlyBackend})`
+# (inherited from upstream). It never ran: `plotly()` loads Plots' own `backends/plotly.jl`,
+# which defines the same method (measured in Plots 1.41.4 to 1.41.9) and replaces ours, and a
+# Plotly plot cannot exist before `plotly()`. Published figures were all Plots' own output.
 
 # -----
 
@@ -52,6 +32,8 @@ end
    trimplot(f, a, b, c=20; kwargs...)
 
 Plot f over [a,b] but break graph if it exceeds c in absolute value.
+
+*Author: John Verzani (CalculusWithJulia.jl); revised by Claude (Anthropic).*
 """
 function trimplot(f, a, b, c=20; color=:black, legend=false, kwargs...)
     plot(rangeclamp(f, c), a, b; color=color, legend=legend, kwargs...)
@@ -528,10 +510,18 @@ ImplicitFunction(f) = ImplicitFunction{2}(f)
     ry = range(ylims[1]; stop = ylims[2], length = resolution)
     z = [f(x, y) for x in rx, y in ry]
 
-    nplot = plotattributes[:plot_object].n
     lvl = Contour.contour(collect(rx), collect(ry), z, 0.0)
     lines = Contour.lines(lvl)
-    !isempty(lines) || return p
+    # No zero of `f` in the window: an empty plot (axes and window, no curve), not an error.
+    # A series of one undrawn point carries the window; an explicit `return` inside a
+    # recipe would leave it before any series is made, and the window with it.
+    if isempty(lines)
+        @series begin
+            seriestype := :path
+            label := ""
+            [NaN], [NaN]
+        end
+    end
 
     clr = get(plotattributes, :linecolor, :dodgerblue)
     for (k, line) in enumerate(lines)
@@ -554,10 +544,26 @@ implicit_plot!(p::Plots.RecipesBase.AbstractPlot, f; kwargs...) =
 
 ## simple visualization
 ## ----
+# don't like should just provide ! method
 """
     newton_vis(f, x0, a=Inf, b=-Inf; steps=5, kwargs...)
+
+Draw `steps` steps of Newton's method for `f`, starting from `x0`, and return the plot.
+
+The plot shows the graph of `f` and the x-axis. Each step draws a vertical line from the
+current iterate up to the graph, then the tangent line from there down to the next
+iterate; every iterate is marked on the x-axis.
+
+By default the plot spans only the iterates, from the smallest to the largest. Give `a`
+and `b` to widen it to at least `[a, b]`, e.g. to see where the iterates sit on the whole
+graph. Other keyword arguments go to `plot`.
+
+`f` must be a function of one number: the derivative is taken as `f'`, which this
+package defines for functions (see *Cautions* in the [`CalculusWithJuliaSquared`](@ref)
+module documentation).
+
+To add the same trace to a plot you already have, use [`newton_plot!`](@ref).
 """
-# don't like should just provide ! method
 function newton_vis(f, x0, a=Inf,b=-Inf; steps=5, kwargs...)
     xs = Float64[x0]
     for i in 1:steps
@@ -619,6 +625,7 @@ Add visualization of riemann sum in a layer.
 * `method`: one of `right`, `left`, `trapezoid`, `simpsons`
 * `fill`: to specify fill color, something like `("green", 0.25, 0)` will fill in green with an alpha transparency.
 
+*Author: John Verzani (CalculusWithJulia.jl); revised by Claude (Anthropic).*
 """
 function riemann_plot(f, a, b, n; method="right", fill=nothing, kwargs...)
     plot(f, a, b; legend=false, kwargs...)
@@ -646,14 +653,17 @@ function riemann_plot!(f, a, b, n; method="right",
     elseif method == "simpsons"
         shape = (l, r, f) -> begin
             Δ = r - l
-            a, b, m = l, r, l + (r-l)/2
+            # `local`: without it these assign the enclosing function's `a`, `b`, `xs`.
+            local a, b, m = l, r, l + (r-l)/2
             parabola = x -> begin
                 tot =  f(a) * (x-m) * (x-b) / (a-m) / (a-b)
                 tot += f(m) * (x-a) * (x-b) / (m-a) / (m-b)
                 tot += f(b) * (x-a) * (x-m) / (b-a) / (b-m)
                 tot
             end
-            xs = range(0, Δ, 3)
+            # Enough points to draw the parabola as a curve: through only its three
+            # nodes it was two straight segments, whose area is not Simpson's value.
+            local xs = range(0, Δ, 21)
             Shape(l .+ vcat(reverse(xs), xs, Δ),
                   vcat(zero.(xs), parabola.(l .+ xs), 0))
         end

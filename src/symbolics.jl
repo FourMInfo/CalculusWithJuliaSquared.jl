@@ -1,13 +1,77 @@
 ## symbolic gradient/divergence/curl via Symbolics.jl (a hard dependency, reexported)
 
-gradient(ex::Symbolics.Num, vars::AbstractArray=collect(Symbolics.get_variables(ex))) =
+## The default variables: every variable in the expression or field, sorted by name.
+## `Symbolics.get_variables` returns them in an order a reader cannot predict (`x^2 + y^2`
+## gives `[y, x]`), which turned `divergence([x^2, y^2, z^2])` into `0`. Upstream used
+## SymPy's `free_symbols`, which SymPy.jl sorts by name, so this restores what it did.
+_sorted_variables(ex) = sort!(collect(Symbolics.get_variables(ex)); by = string)
+
+## A field with more components than variables in it (a component such as `0` drops its
+## variable) cannot pair each component with a variable: ask for them rather than throw
+## a `DimensionMismatch` or a wrong-size-Jacobian error that does not say why.
+function _check_field_variables(name, F, vars)
+    length(vars) == length(F) && return nothing
+    n = length(F)
+    throw(ArgumentError("`$name` of a $n-component field needs $n variables, but found " *
+        "$(length(vars)): $(join(string.(vars), ", ")). Give them in order, e.g. " *
+        "`$name(F, [x, y" * (n == 3 ? ", z" : "") * "])`."))
+end
+
+"""
+    gradient(f)
+    gradient(ex, vars)
+    gradient(ex)
+
+The gradient.
+
+For a function `f` of a vector, `gradient(f)` returns the gradient as a function of the
+point, which takes the point either as separate numbers or as one vector: with
+`f(v) = v[1]^2 + v[2]^2`, both `gradient(f)(1, 2)` and `gradient(f)([1, 2])` are `[2, 4]`.
+
+For a symbolic expression `ex`, the symbolic gradient with respect to `vars`. Leave `vars`
+out and every variable in `ex` is used, **sorted by name**, as SymPy's `free_symbols`
+sorted them upstream. Two consequences: a variable that does not appear in `ex` is left
+out, and names sort as text, so `x₁₀` comes before `x₂`. Give `vars` whenever either matters.
+
+```jldoctest
+julia> using CalculusWithJuliaSquared
+
+julia> @variables x y;
+
+julia> gradient(x^2 + y^2)
+2-element Vector{Num}:
+ 2x
+ 2y
+
+julia> gradient(x * y, [x, y])
+2-element Vector{Num}:
+ y
+ x
+```
+
+`∇(f)` and `∇(ex)` call this function.
+
+!!! note "These methods are type piracy"
+    `gradient` is `ForwardDiff`'s function, and neither `Function` nor `Symbolics.Num` is
+    our type. It is benign in the sense set out under *Cautions* in the
+    [`CalculusWithJuliaSquared`](@ref) module documentation: every call above throws
+    without it (`MethodError`, or with the variables an outright error), so no working
+    code changes behaviour.
+
+*Author: John Verzani (CalculusWithJulia.jl); ported to Symbolics by Claude (Anthropic).*
+"""
+gradient(ex::Symbolics.Num, vars::AbstractArray = _sorted_variables(ex)) =
     Symbolics.gradient(ex, collect(vars))
 
-divergence(F::Vector{<:Symbolics.Num}, vars=collect(Symbolics.get_variables(F))) =
-    sum(Symbolics.derivative.(F, vars))
+function divergence(F::Vector{<:Symbolics.Num}, vars = _sorted_variables(F))
+    _check_field_variables("divergence", F, vars)
+    return sum(Symbolics.derivative.(F, vars))
+end
 
-curl(F::Vector{<:Symbolics.Num}, vars=collect(Symbolics.get_variables(F))) =
-    curl(Symbolics.jacobian(F, vars))
+function curl(F::Vector{<:Symbolics.Num}, vars = _sorted_variables(F))
+    _check_field_variables("curl", F, vars)
+    return curl(Symbolics.jacobian(F, vars))
+end
 
 
 ## ---------------------------------------------------------------------------------
@@ -93,6 +157,8 @@ equivalent. These methods are that extension's mirror image, with
     Should `Roots` ever ship its own `Symbolics` support, expect a **method-overwrite
     warning on load**. That is not a bug to work around — the fix is to delete this
     block, because upstream's version supersedes it.
+
+*Author: Claude (Anthropic), written for this study repository at Aron's request.*
 """
 Roots.find_zeros(f::_SymbolicRootInput, a, b = nothing; kwargs...) =
     Roots.find_zeros(_symbolic_callable(f), a, b; kwargs...)
