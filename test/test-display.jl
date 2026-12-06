@@ -66,9 +66,12 @@ _owner(T) = which(show, (IO, MIME"text/latex", T)).module
     @test !showable(_HTML, @variables a zs2[1:3])      # a mixed declaration is a Vector{Any}
     @test _typeset(Num[])                               # empty, but still well-formed
 
-    # Symbolics owns `text/latex` for these types; this package adds `text/html` only
+    # Symbolics owns `text/latex` for these types; this package adds `text/html` only.
+    # `Num` too since v0.17.1: the `text/latex` method this package had for it replaced
+    # Symbolics' own, which the benign test forbids.
     @test _owner(Vector{Num}) !== CalculusWithJuliaSquared
     @test _owner(Matrix{Num}) !== CalculusWithJuliaSquared
+    @test _owner(Num) !== CalculusWithJuliaSquared
 
 end
 
@@ -130,17 +133,17 @@ end
 
     # ---- it still behaves as the tuple `(value, route)` --------------------------------
     r = symlim(sin(x)/x, x, 0)
-    @test r == (1//1, :series)
-    @test (1//1, :series) == r
-    @test isequal(r, (1//1, :series)) && isequal((1//1, :series), r)
-    @test r[1] == 1//1 && r[2] === :series
+    @test r == (1, :series)
+    @test (1, :series) == r
+    @test isequal(r, (1, :series)) && isequal((1, :series), r)
+    @test r[1] == 1 && r[2] === :series
     v, route = r
-    @test v == 1//1 && route === :series
-    @test length(r) == 2 && first(r) == 1//1 && last(r) === :series
-    @test Tuple(r) === (1//1, :series)
-    @test hash(r) == hash((1//1, :series))
-    @test repr(r) == "(1//1, :series)"
-    @test repr(MIME("text/plain"), r) == "(1//1, :series)"
+    @test v == 1 && route === :series
+    @test length(r) == 2 && first(r) == 1 && last(r) === :series
+    @test Tuple(r) === (1, :series)
+    @test hash(r) == hash((1, :series))
+    @test repr(r) == "(1, :series)"
+    @test repr(MIME("text/plain"), r) == "(1, :series)"
 
     # ---- and it typesets, whatever the value is (T4 B) --------------------------------
     @test _body(r) == "\\left( 1,\\ \\mathtt{:series} \\right)"
@@ -199,6 +202,8 @@ end
         :e => "a Float64", :endpoints => "numbers", :adapted_grid => "numbers",
         :unzip => "numeric arrays", :rangeclamp => "a function", :uvec => "a numeric vector",
         :lim => "a numeric table", :riemann => "a number", :fubini => "a number",
+        :isroute => "a Bool", :SYMLIM_ROUTES => "a tuple of route names",
+        :SYMLIM_SIDES => "a tuple of side names",
         :D => "a function", :tangent => "a callable line", :secant => "a callable line",
         :sign_chart => "a numeric sign chart", :SignChart => "a type",
         :numeric_roots => "floats", :root_enclosures => "certified balls",

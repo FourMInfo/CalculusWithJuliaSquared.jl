@@ -40,7 +40,16 @@ end
 
 @testset "integration" begin
 
-    @test fubini((x,y) -> 1, (x->-sqrt(1-x^2), x->sqrt(1-x^2)), (-1,1)) ≈ pi
+    # A rectangle runs the 2-D nesting and compiles in under a second.
+    @test fubini((x,y) -> x*y, (0, 1), (0, 2)) ≈ 1
+
+    # Limits that are functions of the outer variable compile for minutes on a cold run, so
+    # this is a SLOW test (see runtests.jl). The parallelogram replaced the unit disk
+    # (2026-11-27): both limits are functions and the outer interval is negative on the left,
+    # as in the disk, at 311 s cold instead of 427 s. The rectangle above covers number limits.
+    if SLOW_TESTS
+        @test fubini((x,y) -> 1, (x -> x - 1, x -> x + 1), (-1, 1)) ≈ 4
+    end
 
 end
 

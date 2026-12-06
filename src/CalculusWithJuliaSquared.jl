@@ -35,7 +35,7 @@ factors of a product are ordered and which way partial-fraction powers run.
 
 * The `SpecialFunctions` is loaded giving access to a few special functions used in these notes, e.g., `airyai`, `gamma`
 
-* The `ForwardDiff` package is loaded giving access to its  `derivative`,  `gradient`, `jacobian`, and `hessian` functions for finding automatic derivatives of functions. In addition, this package defines `'` (for functions) to return a derivative (which commits [type piracy](https://docs.julialang.org/en/v1/manual/style-guide/index.html#Avoid-type-piracy-1)), `∇` to find the gradient (`∇(f)`), the divergence (`∇⋅F`). and the curl (`∇×F`), along with `divergence` and `curl`.
+* The `ForwardDiff` package is loaded and its module name exported, so its `derivative`, `jacobian` and `hessian` are available as `ForwardDiff.derivative` and so on. Its `gradient` is available unqualified, because this package adds two methods to it (see *Cautions* below). This package also defines `'` on functions to return a derivative (also under *Cautions*), and `∇` for the gradient (`∇(f)`), the divergence (`∇⋅F`) and the curl (`∇×F`), along with `divergence` and `curl`.
 
 
 * The `LinearAlgebra` package is loaded for access to several of its functions for working with vectors `norm`, `cdot` (`⋅`), `cross` (`×`), `det`.
@@ -80,7 +80,7 @@ It matters because Julia's method tables are **global**: such a method is visibl
 package in the session, not only to code that calls into this one. Loading this package can
 therefore change how *unrelated* code behaves, which is why the practice is discouraged.
 
-This package commits it six times, each deliberately, and each passing the same test:
+This package commits it seven times, each deliberately, and each passing the same test:
 
 > **The benign test.** Every call the pirated method answers is a call that would otherwise
 > have **thrown** — a `MethodError`, or an outright error. No working code changes its
@@ -88,23 +88,24 @@ This package commits it six times, each deliberately, and each passing the same 
 > coupled packages that "separate features from definitions" is the ground these stand on.
 
 A piracy that changed the *result* of a call that already worked would not pass that test,
-and none of the six below does.
+and none of the seven below does.
 
 | method | what it adds | without it |
 |:--|:--|:--|
 | `Base.adjoint` on a function | `f'` returns the derivative (inherited from upstream `CalculusWithJulia`) | `MethodError` |
-| `Base.show` for `Symbolics.Num` and the vector `symbolic_solve` returns (`text/latex` and `text/html`); and, `text/html` only, for a `Vector{Num}`, a `Matrix{Num}`, a single unwrapped expression (`BasicSymbolic`), and a tuple holding an expression in its first 16 positions | display math, so what a reader meets typesets in Quarto, Documenter and Jupyter instead of printing as Julia syntax or internal type names | plain text: the type, or Julia syntax such as `sqrt(3) / 2` |
+| `Base.show` for the vector `symbolic_solve` returns (`text/latex` and `text/html`); and, `text/html` only, for a `Symbolics.Num`, a `Vector{Num}`, a `Matrix{Num}`, a single unwrapped expression (`BasicSymbolic`), and a tuple holding an expression in its first 16 positions | display math, so what a reader meets typesets in Quarto, Documenter and Jupyter instead of printing as Julia syntax or internal type names | plain text: the type, or Julia syntax such as `sqrt(3) / 2` |
 | `Roots.find_zero`, `find_zeros`, `ZeroProblem` on a symbolic expression or `~` equation | solving `find_zero(x^3 - x + 1, (-2, -1))` directly, mirroring the `SymPy` extension `Roots` already ships | `MethodError` |
 | `Base.divrem` on two `Symbolics.Num`s | Euclidean division of polynomials, `a = b*q + r` with `deg r < deg b` | `MethodError` |
 | `Base.div` on two `Symbolics.Num`s, and so `÷` | the quotient of that division | `MethodError` |
-| `Plots._show` for `text/html` on a `Plot{PlotlyBackend}` | emits the plot *body*, so an interactive Plotly figure appears inline in a rendered page (inherited from upstream's Plots extension) | errors: *"only png or svg allowed. got: :html"* |
+| `ForwardDiff.gradient` on a function alone, with no point | the gradient as a function of the point: with `f(v) = v[1]^2 + v[2]^2`, `gradient(f)(1, 2)` is `[2, 4]` | `MethodError` |
+| `ForwardDiff.gradient` on a `Symbolics.Num`, with or without its variables | the symbolic gradient: `gradient(x^2 + y^2, [x, y])` is `[2x, 2y]` | `MethodError`; with the variables, an outright error |
 
 A `symlim` result displays through a type of this package's own, `SymlimResult`, which is not
-piracy at all. Four of the six are worth a further word:
+piracy at all. Three of the seven are worth a further word:
 
   * **`show` adds `text/html` only, where `Symbolics` already has `text/latex`.** A Quarto page
     typesets a value only if it has a `text/html` method, which is why the containers needed
-    one; `Symbolics` already has `text/latex` for `Vector{Num}`, `Matrix{Num}` and
+    one; `Symbolics` already has `text/latex` for `Num`, `Vector{Num}`, `Matrix{Num}` and
     `BasicSymbolic`, and a more specific `text/latex` method here would *change* a display that
     works, which is exactly what the benign test forbids.
     A tuple with nothing symbolic in it, such as `(1, 2)`, gains no method and keeps Julia's
@@ -117,18 +118,11 @@ piracy at all. Four of the six are worth a further word:
     exists in `Symbolics` (it builds an unevaluated call), so it cannot be given this meaning,
     and [`poly_rem`](@ref) has a name of its own.
 
-  * **`Plots._show` pirates an *internal*.** The leading underscore marks it as private to
-    `Plots`, so unlike the other five it carries no API stability promise at all: a patch
-    release could rename or remove it, and the symptom would be a plot that silently stops
-    being interactive rather than an error. Measured 2026-09-11 against `Plots` v1 —
-    `_best_html_output_type` maps `:plotly => :html`, and the generic
-    `_show(::IO, ::MIME"text/html", ::Plot)` has no `:html` branch, so without this method
-    the call throws. That is what keeps it on the benign side of the test above.
-
   * **`find_zero` may one day collide.** Should `Roots` add its own `Symbolics` support,
     expect a **method-overwrite warning on load**. That is not a bug to work around: the fix
     is to delete our block, because upstream's version supersedes it. The same applies to any
-    of the six if the owning package adopts the method itself.
+    of the seven if the owning package adopts the method itself — as `Plots` did for the
+    Plotly `text/html` display, whose copy here was removed in v0.17.1.
 
 ### `Nemo` is imported, and only its *name* is exported
 
@@ -222,14 +216,15 @@ include("symbolic-algebra.jl")
 include("numeric-roots.jl")
 include("conventional-latex.jl")
 
-# Typeset symbolic expressions as display math in HTML/LaTeX frontends (Quarto, Jupyter,
-# Documenter), parallel to SymPy's built-in text/latex show. Emit clean \[ ... \] via both
-# MIMEs -- Latexify's default wraps in $$\begin{equation}...\end{equation}$$, which Quarto
-# renders literally -- and typeset the body with `conventional_latex`, so what a reader SEES
-# is conventional notation rather than Symbolics' storage order. (No effect in the REPL.)
+# Typeset symbolic expressions as display math in HTML frontends (Quarto, Documenter), with
+# the body typeset by `conventional_latex`, so what a reader SEES is conventional notation
+# rather than Symbolics' storage order. (No effect in the REPL.) `text/html` only for `Num`:
+# Symbolics owns `text/latex` for it (SymbolicsLatexifyExt, via `RCNum`), and the renderers
+# in use all pick `text/html` first. A `text/latex` method here (v0.5.1 to v0.17.0) replaced
+# Symbolics' own and broke the benign test; removed in v0.17.1 after a render test showed
+# Quarto and Documenter output unchanged without it.
 """
-    show(io, ::MIME"text/latex", x::Symbolics.Num)
-    show(io, ::MIME"text/html",  x::Symbolics.Num)
+    show(io, ::MIME"text/html", x::Symbolics.Num)
 
 Typeset a symbolic expression as **display math** in HTML/LaTeX frontends — Quarto,
 Jupyter, Documenter — parallel to the `text/latex` show `SymPy` has built in. Companion
@@ -246,19 +241,20 @@ defaults set by [`set_conventional_default`](@ref) (which letters are variables,
 a sum runs) apply to display too. See `conventional_latex` for the conventions. The
 solution vector keeps `Latexify`'s array layout, one conventionally typeset root per row.
 
-These emit a clean `\\[ ... \\]` through both MIME types, because `Latexify`'s own
-`text/latex` output wraps the expression in `\$\$\\begin{equation}...\\end{equation}\$\$`,
-which Quarto renders literally. There is no effect in the plain-text REPL, which uses
-`text/plain`.
+These emit a clean `\\[ ... \\]` through `text/html`, the MIME type Quarto and Documenter
+pick first. A `Num` keeps `Symbolics`' own `text/latex` method, so a frontend that asks for
+`text/latex` by name (Quarto's PDF output, for example) shows `Symbolics`' typesetting, not
+this one. There is no effect in the plain-text REPL, which uses `text/plain`.
 
 !!! note "These methods are type piracy"
     `show` belongs to `Base` and `Num` belongs to `Symbolics`, so these methods change how
     symbolic expressions display for every package in the session. They are benign in the
     sense set out under *Cautions* in the [`CalculusWithJuliaSquared`](@ref) module
-    documentation: none of these types has a `text/html` method without them (and `Num` and
-    the solution vector no `text/latex` either), so nothing that previously displayed changes
-    — output that was unavailable becomes available. The containers get `text/html` only:
-    that is what a Quarto page needs, and `Symbolics` already has `text/latex` for them.
+    documentation: none of these types has a `text/html` method without them (and the
+    solution vector no `text/latex` either), so nothing that previously displayed changes
+    — output that was unavailable becomes available. `Num` and the containers get
+    `text/html` only: that is what a Quarto page needs, and `Symbolics` already has
+    `text/latex` for them.
 
     The vector and matrix methods are for exactly `Vector{Num}` and `Matrix{Num}`. A symbolic
     array *variable* (`@variables zs[1:3]`) is an `AbstractVector{Num}` too, and it stays
@@ -266,8 +262,6 @@ which Quarto renders literally. There is no effect in the plain-text REPL, which
     `@variables x y` returns a `Vector{Num}` and does display as a column: end the cell with
     `;` to hide it.
 """
-Base.show(io::IO, ::MIME"text/latex", x::Symbolics.Num) =
-    print(io, "\\[ ", conventional_latex(x), " \\]")
 Base.show(io::IO, ::MIME"text/html", x::Symbolics.Num) = _html_math(io, conventional_latex(x))
 
 # `symbolic_solve` returns a `Vector` of raw `BasicSymbolic`, which otherwise prints with
@@ -387,7 +381,10 @@ const e = exp(1)
 export e
 
 export unzip, rangeclamp
-export lim, symlim, tlim
+export lim, symlim, tlim, isroute
+# Public but not exported (Aron 2026-10-21, 2026-12-02): consulted now and then, so
+# reachable as `CalculusWithJuliaSquared.SYMLIM_ROUTES` without entering the namespace.
+public SYMLIM_ROUTES, SYMLIM_SIDES
 export tangent, secant, D, sign_chart, SignChart
 export riemann, fubini
 export divergence, gradient, curl, ∇, uvec
