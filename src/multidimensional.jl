@@ -104,10 +104,10 @@ variable in `F` is used, sorted by name, as for [`gradient`](@ref). A field such
 """
 function curl(J::Matrix)
     if size(J) == (2,2)
-        Mx, Nx, My, Ny = J
+        _, Nx, My, _ = J
         return Nx - My # a scalar
     elseif size(J) == (3,3)
-        Mx, Nx, Px, My, Ny, Py, Mz, Nz, Pz = J
+        _, Nx, Px, My, _, Py, Mz, Nz, _ = J  # the diagonal is the divergence
         return [Py-Nz, Mz-Px, Nx-My] # ∇×VF
     else
         throw(ArgumentError("Wrong size jacobian matrix for a curl"))

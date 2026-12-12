@@ -35,7 +35,7 @@ factors of a product are ordered and which way partial-fraction powers run.
 
 * The `SpecialFunctions` is loaded giving access to a few special functions used in these notes, e.g., `airyai`, `gamma`
 
-* The `ForwardDiff` package is loaded and its module name exported, so its `derivative`, `jacobian` and `hessian` are available as `ForwardDiff.derivative` and so on. Its `gradient` is available unqualified, because this package adds two methods to it (see *Cautions* below). This package also defines `'` on functions to return a derivative (also under *Cautions*), and `∇` for the gradient (`∇(f)`), the divergence (`∇⋅F`) and the curl (`∇×F`), along with `divergence` and `curl`.
+* The `ForwardDiff` package is loaded and its module name exported, so its `derivative`, `jacobian` and `hessian` are available as `ForwardDiff.derivative` and so on. Its `gradient` is available unqualified, because this package adds three methods to it (see *Cautions* below). This package also defines `'` on functions to return a derivative (also under *Cautions*), and `∇` for the gradient (`∇(f)`), the divergence (`∇⋅F`) and the curl (`∇×F`), along with `divergence` and `curl`.
 
 
 * The `LinearAlgebra` package is loaded for access to several of its functions for working with vectors `norm`, `cdot` (`⋅`), `cross` (`×`), `det`.

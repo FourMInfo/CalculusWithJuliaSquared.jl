@@ -148,7 +148,7 @@ end
     # ---- and it typesets, whatever the value is (T4 B) --------------------------------
     @test _body(r) == "\\left( 1,\\ \\mathtt{:series} \\right)"
     @test _body(symlim(1/x, x, 0)) == "\\left( \\mathtt{nothing},\\ \\mathtt{:sides\\_disagree} \\right)"
-    @test _body(symlim(c + 1/x^2, x, 0)) == "\\left( \\infty,\\ \\mathtt{:divergent\\_numeric} \\right)"
+    @test _body(symlim(c + 1/x^2, x, 0)) == "\\left( \\infty,\\ \\mathtt{:gruntz} \\right)"
     @test _body(symlim(x^2 + 1 + log(abs(11x - 15))/99, x, 15//11)) ==
           "\\left( -\\infty,\\ \\mathtt{:divergent\\_numeric} \\right)"
     @test _body(symlim(x * sin(1/x), x, 0)) == "\\left( 0.0,\\ \\mathtt{:squeeze} \\right)"

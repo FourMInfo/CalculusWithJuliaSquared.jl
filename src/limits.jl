@@ -162,7 +162,7 @@ end
 #
 # `Symbolics` computes no limits of its own. `SymbolicLimits` supplies a Gruntz
 # engine, but it is built for log-exponential asymptotics at infinity and, as of
-# v1.2.2, returns silently wrong values for several ordinary calculus inputs. The
+# v1.2.3, returns silently wrong values for several ordinary calculus inputs. The
 # staged approach below reaches for it last, after the routes that are both exact
 # and reliable: substitution, cancellation, and series comparison.
 # ----------------------------------------------------------------------------
@@ -1162,7 +1162,7 @@ genuine two-sided disagreement is refused.
 
 `Symbolics` computes no limits itself; the available engine, `SymbolicLimits`,
 implements the Gruntz algorithm for log-exponential asymptotics at infinity. It is
-excellent at that and unreliable elsewhere. As of v1.2.2 it does not cancel common
+excellent at that and unreliable elsewhere. As of v1.2.3 it does not cancel common
 factors, so `limit((x^2-1)/(x-1), x, 1)` returns `0` rather than `2` — with its
 assumption set reporting confidence. Cancelling and series comparison are tried
 first because they are both exact and dependable; the engine is asked last, and
@@ -1214,7 +1214,7 @@ only for the work it was built for.
     engine after the `a^m → e^{m·log a}` rewrite, and the difference is the point.
   * **The engine's answers are checked, not trusted.** Uncancelled,
     `SymbolicLimits.limit((u^3-1)/(u-1), u, 1)` returns `0` rather than `3`
-    (v1.2.2). Such an answer fails the `check` comparison against the numeric
+    (v1.2.3). Such an answer fails the `check` comparison against the numeric
     evidence and is discarded — load-bearing, not a convenience. (Until v1.2.2 the
     engine also returned `0` for `log(u)` at `0⁺`; it now returns `-Inf`.)
   * **Unknown symbolic exponents.** The order of `x^k` is `k`, so the limit of
@@ -1356,7 +1356,7 @@ function _symlim(ex, v, c, cancel, check, n, secs, side, depth = 0)
 
     # 4. the Gruntz engine, last and time-boxed. Its answer is checked like any
     #    other — this is what demotes an uncancelled `limit((u^3-1)/(u-1), u, 1) -> 0`
-    #    (v1.2.2) rather than passing it on.
+    #    (v1.2.3) rather than passing it on.
     #    A free parameter makes each of the three numeric answers below a statement
     #    about the grounding sample, not the parameter — see `_param_dependent`.
     g = _gruntz(ex, v, c; secs, side)
