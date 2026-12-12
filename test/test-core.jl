@@ -362,7 +362,7 @@ end
     @test symlim(sin(sin(x^2))/x^3, x, 0; side = :right)[1] == Inf
 
     # -- `check` demotes the engine's known-bad answer rather than passing it on.
-    #    SymbolicLimits does not cancel common factors (v1.2.2, pinned above), so
+    #    SymbolicLimits does not cancel common factors (v1.2.3, pinned above), so
     #    with cancellation off and no series terms to compare (n = 0) the engine
     #    is reached and returns 0 for (x^3 - 1)/(x - 1) at 1. Unchecked that
     #    becomes symlim's answer; checked, it contradicts the numeric evidence and
@@ -416,7 +416,9 @@ end
     @test symlim(c + x*sin(1/x), x, 0; side = :right)[1] === nothing
     #      ...but it must NOT refuse where the answer holds for every value
     @test symlim(c*x*sin(1/x), x, 0) == (0.0, :squeeze)
-    @test symlim(c + 1/x^2, x, 0) == (Inf, :divergent_numeric)
+    #      (`:gruntz` since SymbolicLimits v1.2.3, whose two-sided limit accepts two
+    #      equal infinities; `:divergent_numeric` before)
+    @test symlim(c + 1/x^2, x, 0) == (Inf, :gruntz)
     @test symlim(exp(n*log(1 + d)) - n, n, Inf) == (nothing, :parameter_dependent)
     @test symlim(exp(m*log(x) - x), x, Inf)[1] == 0
     #      LURKING: the guard used to give up above two parameters ("keep the cost
